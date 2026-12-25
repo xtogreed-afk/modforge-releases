@@ -1,0 +1,40 @@
+name: Watch Minecraft versions
+
+on:
+  schedule:
+    - cron: "7-57/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "Отправить пробный пуш"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: watch
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check versions
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 watch.py ${{ inputs.test && '--test' || '' }}
+
+      - name: Save state
+        if: always()
+        run: |
+          [ -f state.json ] || exit 0
+          git add state.json
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update seen versions"
+          git push

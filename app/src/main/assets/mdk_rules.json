@@ -1,0 +1,139 @@
+{
+  "schema": 1,
+  "comment": "Правила превращения официального MDK в проект пользователя. Это данные: при смене раскладки MDK правится этот файл, а не код. Все подстановки идут за ОДИН проход по тексту (результат одной подстановки не пересматривается другой). Регулярные выражения — без захватывающих групп (только (?:...)).",
+  "loaders": {
+    "fabric": {
+      "sources": [
+        "https://codeload.github.com/FabricMC/fabric-example-mod/zip/refs/heads/{{mc_version}}"
+      ],
+      "required": ["gradle.properties", "build.gradle", "src/main/resources/fabric.mod.json"],
+      "drop": ["LICENSE", "README.md"],
+      "pathRules": [
+        { "find": "com/example", "replace": "{{package_path}}" },
+        { "find": "ExampleMod", "replace": "{{class_name}}" },
+        { "find": "modid", "replace": "{{mod_id}}" }
+      ],
+      "textRules": [
+        { "find": "com.example", "replace": "{{package}}" },
+        { "find": "ExampleMod", "replace": "{{class_name}}" },
+        { "find": "\\bmodid\\b", "replace": "{{mod_id}}", "regex": true }
+      ],
+      "props": { "version": "{{mod_version}}" },
+      "json": [
+        {
+          "file": "src/main/resources/fabric.mod.json",
+          "set": {
+            "name": "{{mod_name}}",
+            "description": "{{description}}",
+            "authors": ["{{author}}"],
+            "license": "{{license}}"
+          },
+          "remove": ["contact"]
+        }
+      ],
+      "leftover": ["modid", "Example Mod", "ExampleMod", "com.example"]
+    },
+
+    "quilt": {
+      "sources": [
+        "https://codeload.github.com/QuiltMC/quilt-template-mod/zip/refs/heads/{{mc_version}}"
+      ],
+      "required": ["gradle.properties", "build.gradle", "src/main/resources/quilt.mod.json"],
+      "drop": ["LICENSE-TEMPLATE.md", "README.md"],
+      "pathRules": [
+        { "find": "com/example/example_mod", "replace": "{{package_path}}" },
+        { "find": "com/example", "replace": "{{package_path}}" },
+        { "find": "ExampleMod", "replace": "{{class_name}}" },
+        { "find": "example_mod", "replace": "{{mod_id}}" }
+      ],
+      "textRules": [
+        { "find": "com.example.example_mod", "replace": "{{package}}" },
+        { "find": "com.example", "replace": "{{package}}" },
+        { "find": "ExampleMod", "replace": "{{class_name}}" },
+        { "find": "\\bexample_mod\\b", "replace": "{{mod_id}}", "regex": true },
+        { "find": "\"Example Mod\"", "replace": "\"{{mod_name}}\"" }
+      ],
+      "props": { "version": "{{mod_version}}" },
+      "json": [
+        {
+          "file": "src/main/resources/quilt.mod.json",
+          "set": {
+            "quilt_loader.metadata.name": "{{mod_name}}",
+            "quilt_loader.metadata.description": "{{description}}",
+            "quilt_loader.metadata.contributors": { "{{author}}": "Owner" },
+            "quilt_loader.metadata.license": "{{license}}"
+          },
+          "remove": ["quilt_loader.metadata.contact"]
+        }
+      ],
+      "leftover": ["example_mod", "Example Mod", "ExampleMod", "com.example"]
+    },
+
+    "neoforge": {
+      "sources": [
+        "https://codeload.github.com/NeoForgeMDKs/MDK-{{mc_version}}-ModDevGradle/zip/refs/heads/main",
+        "https://codeload.github.com/NeoForgeMDKs/MDK-{{mc_version}}-NeoGradle/zip/refs/heads/main"
+      ],
+      "required": ["gradle.properties", "build.gradle", "src/main/templates/META-INF/neoforge.mods.toml|src/main/resources/META-INF/neoforge.mods.toml|src/main/resources/META-INF/mods.toml|src/main/templates/META-INF/mods.toml"],
+      "drop": ["README.md", "TEMPLATE_LICENSE.txt"],
+      "pathRules": [
+        { "find": "com/example/examplemod", "replace": "{{package_path}}" },
+        { "find": "ExampleMod", "replace": "{{class_name}}" },
+        { "find": "examplemod", "replace": "{{mod_id}}" }
+      ],
+      "textRules": [
+        { "find": "com.example.examplemod", "replace": "{{package}}" },
+        { "find": "ExampleMod", "replace": "{{class_name}}" },
+        { "find": "\\bexamplemod\\b", "replace": "{{mod_id}}", "regex": true },
+        { "find": "Example Mod", "replace": "{{mod_name}}" }
+      ],
+      "regexEdits": [
+        { "file": ".toml", "find": "(?s)description\\s*=\\s*'''.*?'''", "replace": "description='''\n{{description}}\n'''" },
+        { "file": ".toml", "find": "(?m)^#authors\\s*=.*$", "replace": "authors=\"{{author}}\"" }
+      ],
+      "props": {
+        "mod_id": "{{mod_id}}",
+        "mod_name": "{{mod_name}}",
+        "mod_license": "{{license}}",
+        "mod_version": "{{mod_version}}",
+        "mod_group_id": "{{package}}",
+        "mod_authors": "{{author}}",
+        "mod_description": "{{description}}"
+      },
+      "leftover": ["examplemod", "Example Mod", "ExampleMod", "com.example"]
+    },
+
+    "forge": {
+      "sources": [
+        "https://maven.minecraftforge.net/net/minecraftforge/forge/{{mc_version}}-{{forge_version}}/forge-{{mc_version}}-{{forge_version}}-mdk.zip"
+      ],
+      "required": ["gradle.properties", "build.gradle"],
+      "drop": ["README.txt", "README.md", "CREDITS.txt", "LICENSE.txt", "changelog.txt"],
+      "pathRules": [
+        { "find": "com/example/examplemod", "replace": "{{package_path}}" },
+        { "find": "ExampleMod", "replace": "{{class_name}}" },
+        { "find": "examplemod", "replace": "{{mod_id}}" }
+      ],
+      "textRules": [
+        { "find": "com.example.examplemod", "replace": "{{package}}" },
+        { "find": "ExampleMod", "replace": "{{class_name}}" },
+        { "find": "\\bexamplemod\\b", "replace": "{{mod_id}}", "regex": true },
+        { "find": "Example Mod", "replace": "{{mod_name}}" }
+      ],
+      "regexEdits": [
+        { "file": ".toml", "find": "(?s)description\\s*=\\s*'''.*?'''", "replace": "description='''\n{{description}}\n'''" },
+        { "file": ".toml", "find": "(?m)^#authors\\s*=.*$", "replace": "authors=\"{{author}}\"" }
+      ],
+      "props": {
+        "mod_id": "{{mod_id}}",
+        "mod_name": "{{mod_name}}",
+        "mod_license": "{{license}}",
+        "mod_version": "{{mod_version}}",
+        "mod_group_id": "{{package}}",
+        "mod_authors": "{{author}}",
+        "mod_description": "{{description}}"
+      },
+      "leftover": ["examplemod", "Example Mod", "ExampleMod", "com.example"]
+    }
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "common": [
+    { "from": "common/gitignore.tpl", "to": ".gitignore" },
+    { "from": "common/README.md.tpl", "to": "README.md" },
+    { "from": "common/github_build.yml.tpl", "to": ".github/workflows/build.yml" },
+    { "from": "common/gradle_wrapper.properties.tpl", "to": "gradle/wrapper/gradle-wrapper.properties" },
+    { "from": "common/lang_en_us.json.tpl", "to": "src/main/resources/assets/{{mod_id}}/lang/en_us.json" },
+    { "from": "common/lang_ru_ru.json.tpl", "to": "src/main/resources/assets/{{mod_id}}/lang/ru_ru.json" },
+    { "from": "common/gitkeep.tpl", "to": "src/main/resources/assets/{{mod_id}}/textures/item/.gitkeep" },
+    { "from": "common/gitkeep.tpl", "to": "src/main/resources/assets/{{mod_id}}/textures/block/.gitkeep" },
+    { "from": "common/gitkeep.tpl", "to": "src/main/resources/assets/{{mod_id}}/models/item/.gitkeep" },
+    { "from": "common/gitkeep.tpl", "to": "src/main/resources/assets/{{mod_id}}/models/block/.gitkeep" },
+    { "from": "common/gitkeep.tpl", "to": "src/main/resources/assets/{{mod_id}}/blockstates/.gitkeep" },
+    { "from": "common/gitkeep.tpl", "to": "src/main/resources/data/{{mod_id}}/{{recipes_dir}}/.gitkeep" },
+    { "from": "common/gitkeep.tpl", "to": "src/main/resources/data/{{mod_id}}/{{loot_dir}}/.gitkeep" }
+  ],
+  "loaders": {
+    "fabric": [
+      { "from": "fabric/build.gradle.tpl", "to": "build.gradle" },
+      { "from": "fabric/settings.gradle.tpl", "to": "settings.gradle" },
+      { "from": "fabric/gradle.properties.tpl", "to": "gradle.properties" },
+      { "from": "fabric/fabric.mod.json.tpl", "to": "src/main/resources/fabric.mod.json" },
+      { "from": "fabric/mixins.json.tpl", "to": "src/main/resources/{{mod_id}}.mixins.json" },
+      { "from": "fabric/Main.java.tpl", "to": "src/main/java/{{package_path}}/{{class_name}}.java" },
+      { "from": "fabric/Client.java.tpl", "to": "src/main/java/{{package_path}}/client/{{class_name}}Client.java" },
+      { "from": "common/gitkeep.tpl", "to": "src/main/java/{{package_path}}/mixin/.gitkeep" }
+    ],
+    "forge": [
+      { "from": "forge/build.gradle.tpl", "to": "build.gradle" },
+      { "from": "forge/settings.gradle.tpl", "to": "settings.gradle" },
+      { "from": "forge/gradle.properties.tpl", "to": "gradle.properties" },
+      { "from": "forge/mods.toml.tpl", "to": "src/main/resources/META-INF/mods.toml" },
+      { "from": "forge/pack.mcmeta.tpl", "to": "src/main/resources/pack.mcmeta" },
+      { "from": "forge/Main.java.tpl", "to": "src/main/java/{{package_path}}/{{class_name}}.java" }
+    ],
+    "neoforge": [
+      { "from": "neoforge/build.gradle.tpl", "to": "build.gradle" },
+      { "from": "neoforge/settings.gradle.tpl", "to": "settings.gradle" },
+      { "from": "neoforge/gradle.properties.tpl", "to": "gradle.properties" },
+      { "from": "neoforge/neoforge.mods.toml.tpl", "to": "src/main/resources/META-INF/{{neo_meta}}" },
+      { "from": "neoforge/Main.java.tpl", "to": "src/main/java/{{package_path}}/{{class_name}}.java" }
+    ],
+    "quilt": [
+      { "from": "quilt/build.gradle.tpl", "to": "build.gradle" },
+      { "from": "quilt/settings.gradle.tpl", "to": "settings.gradle" },
+      { "from": "quilt/gradle.properties.tpl", "to": "gradle.properties" },
+      { "from": "quilt/quilt.mod.json.tpl", "to": "src/main/resources/quilt.mod.json" },
+      { "from": "quilt/Main.java.tpl", "to": "src/main/java/{{package_path}}/{{class_name}}.java" }
+    ]
+  }
+}

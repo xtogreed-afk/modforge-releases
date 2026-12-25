@@ -1,0 +1,780 @@
+{
+  "schema": 1,
+  "snapshot": "2026-12-24",
+  "loaders": [
+    {
+      "id": "fabric",
+      "name": "Fabric",
+      "tagline": "Лёгкий и быстрый. Новые версии игры — первыми.",
+      "metadataFile": "fabric.mod.json",
+      "entries": [
+        {
+          "mc": "26.4.1",
+          "java": 25,
+          "vars": {
+            "gradle_version": "9.9.4",
+            "recipes_dir": "recipe",
+            "loot_dir": "loot_table",
+            "loader_version": "0.20.1",
+            "loom_version": "1.20-SNAPSHOT",
+            "fabric_version": "0.170.0+26.4.1",
+            "yarn_mappings": ""
+          },
+          "mappings": [
+            {
+              "id": "mojmap",
+              "name": "Mojang (official)",
+              "snippet": ""
+            }
+          ],
+          "isNew": true
+        },
+        {
+          "mc": "26.3",
+          "java": 25,
+          "vars": {
+            "gradle_version": "9.9.4",
+            "recipes_dir": "recipe",
+            "loot_dir": "loot_table",
+            "loader_version": "0.20.1",
+            "loom_version": "1.20-SNAPSHOT",
+            "fabric_version": "0.170.0+26.3",
+            "yarn_mappings": ""
+          },
+          "mappings": [
+            {
+              "id": "mojmap",
+              "name": "Mojang (official)",
+              "snippet": ""
+            }
+          ],
+          "isNew": true
+        },
+        {
+          "mc": "26.2",
+          "java": 25,
+          "vars": {
+            "gradle_version": "9.9.4",
+            "recipes_dir": "recipe",
+            "loot_dir": "loot_table",
+            "loader_version": "0.20.1",
+            "loom_version": "1.20-SNAPSHOT",
+            "fabric_version": "0.161.2+26.2",
+            "yarn_mappings": ""
+          },
+          "mappings": [
+            {
+              "id": "mojmap",
+              "name": "Mojang (official)",
+              "snippet": ""
+            }
+          ],
+          "isNew": true
+        },
+        {
+          "mc": "26.1.2",
+          "java": 25,
+          "vars": {
+            "gradle_version": "9.9.4",
+            "recipes_dir": "recipe",
+            "loot_dir": "loot_table",
+            "loader_version": "0.20.1",
+            "loom_version": "1.20-SNAPSHOT",
+            "fabric_version": "0.155.5+26.1.2",
+            "yarn_mappings": ""
+          },
+          "mappings": [
+            {
+              "id": "mojmap",
+              "name": "Mojang (official)",
+              "snippet": ""
+            }
+          ],
+          "isNew": true
+        },
+        {
+          "mc": "1.21.11",
+          "java": 21,
+          "vars": {
+            "gradle_version": "9.9.4",
+            "recipes_dir": "recipe",
+            "loot_dir": "loot_table",
+            "loader_version": "0.20.1",
+            "loom_version": "1.20-SNAPSHOT",
+            "fabric_version": "0.141.7+1.21.11",
+            "yarn_mappings": ""
+          },
+          "mappings": [
+            {
+              "id": "mojmap",
+              "name": "Mojang (official)",
+              "snippet": "mappings loom.officialMojangMappings()"
+            }
+          ],
+          "isNew": true
+        },
+        {
+          "mc": "1.21.8",
+          "java": 21,
+          "vars": {
+            "gradle_version": "9.9.4",
+            "recipes_dir": "recipe",
+            "loot_dir": "loot_table",
+            "loader_version": "0.20.1",
+            "loom_version": "1.20-SNAPSHOT",
+            "fabric_version": "0.136.1+1.21.8",
+            "yarn_mappings": ""
+          },
+          "mappings": [
+            {
+              "id": "mojmap",
+              "name": "Mojang (official)",
+              "snippet": "mappings loom.officialMojangMappings()"
+            }
+          ],
+          "isNew": true
+        },
+        {
+          "mc": "1.21.4",
+          "java": 21,
+          "vars": {
+            "gradle_version": "8.14.3",
+            "recipes_dir": "recipe",
+            "loot_dir": "loot_table",
+            "loader_version": "0.20.1",
+            "loom_version": "1.11-SNAPSHOT",
+            "fabric_version": "0.119.4+1.21.4",
+            "yarn_mappings": "1.21.4+build.8"
+          },
+          "mappings": [
+            {
+              "id": "yarn",
+              "name": "Yarn",
+              "snippet": "mappings \"net.fabricmc:yarn:${project.yarn_mappings}:v2\""
+            },
+            {
+              "id": "mojmap",
+              "name": "Mojang (official)",
+              "snippet": "mappings loom.officialMojangMappings()"
+            }
+          ]
+        },
+        {
+          "mc": "1.21.1",
+          "java": 21,
+          "vars": {
+            "gradle_version": "8.14.3",
+            "recipes_dir": "recipe",
+            "loot_dir": "loot_table",
+            "loader_version": "0.20.1",
+            "loom_version": "1.11-SNAPSHOT",
+            "fabric_version": "0.116.19+1.21.1",
+            "yarn_mappings": "1.21.1+build.3"
+          },
+          "mappings": [
+            {
+              "id": "yarn",
+              "name": "Yarn",
+              "snippet": "mappings \"net.fabricmc:yarn:${project.yarn_mappings}:v2\""
+            },
+            {
+              "id": "mojmap",
+              "name": "Mojang (official)",
+              "snippet": "mappings loom.officialMojangMappings()"
+            }
+          ]
+        },
+        {
+          "mc": "1.20.6",
+          "java": 21,
+          "vars": {
+            "gradle_version": "9.9.4",
+            "recipes_dir": "recipes",
+            "loot_dir": "loot_tables",
+            "loader_version": "0.20.1",
+            "loom_version": "1.20-SNAPSHOT",
+            "fabric_version": "0.100.8+1.20.6",
+            "yarn_mappings": ""
+          },
+          "mappings": [
+            {
+              "id": "mojmap",
+              "name": "Mojang (official)",
+              "snippet": "mappings loom.officialMojangMappings()"
+            }
+          ]
+        },
+        {
+          "mc": "1.20.4",
+          "java": 17,
+          "vars": {
+            "gradle_version": "9.9.4",
+            "recipes_dir": "recipes",
+            "loot_dir": "loot_tables",
+            "loader_version": "0.20.1",
+            "loom_version": "1.20-SNAPSHOT",
+            "fabric_version": "0.97.3+1.20.4",
+            "yarn_mappings": ""
+          },
+          "mappings": [
+            {
+              "id": "mojmap",
+              "name": "Mojang (official)",
+              "snippet": "mappings loom.officialMojangMappings()"
+            }
+          ]
+        },
+        {
+          "mc": "1.20.1",
+          "java": 17,
+          "vars": {
+            "gradle_version": "8.14.3",
+            "recipes_dir": "recipes",
+            "loot_dir": "loot_tables",
+            "loader_version": "0.20.1",
+            "loom_version": "1.11-SNAPSHOT",
+            "fabric_version": "0.92.13+1.20.1",
+            "yarn_mappings": "1.20.1+build.10"
+          },
+          "mappings": [
+            {
+              "id": "yarn",
+              "name": "Yarn",
+              "snippet": "mappings \"net.fabricmc:yarn:${project.yarn_mappings}:v2\""
+            },
+            {
+              "id": "mojmap",
+              "name": "Mojang (official)",
+              "snippet": "mappings loom.officialMojangMappings()"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "forge",
+      "name": "Forge",
+      "tagline": "Классика с огромной базой модов и гайдов.",
+      "metadataFile": "mods.toml",
+      "entries": [
+        {
+          "mc": "26.4.1",
+          "java": 25,
+          "vars": {
+            "gradle_version": "8.8",
+            "recipes_dir": "recipe",
+            "loot_dir": "loot_table",
+            "forge_version": "68.0.2",
+            "fg_plugin": "[6.0.24,6.2)",
+            "loader_range": "[68,)",
+            "forge_range": "[68,)",
+            "mc_range": "[26.4.1,26.5)",
+            "pack_format": "64"
+          },
+          "mappings": [
+            {
+              "id": "official",
+              "name": "Mojang (official)"
+            }
+          ],
+          "note": "Для 26.x нужен официальный MDK Forge: встроенный шаблон для этих версий не подходит.",
+          "isNew": true
+        },
+        {
+          "mc": "26.3",
+          "java": 25,
+          "vars": {
+            "gradle_version": "8.8",
+            "recipes_dir": "recipe",
+            "loot_dir": "loot_table",
+            "forge_version": "66.1.13",
+            "fg_plugin": "[6.0.24,6.2)",
+            "loader_range": "[66,)",
+            "forge_range": "[66,)",
+            "mc_range": "[26.3,26.4)",
+            "pack_format": "64"
+          },
+          "mappings": [
+            {
+              "id": "official",
+              "name": "Mojang (official)"
+            }
+          ],
+          "note": "Для 26.x нужен официальный MDK Forge: встроенный шаблон для этих версий не подходит.",
+          "isNew": true
+        },
+        {
+          "mc": "26.2",
+          "java": 25,
+          "vars": {
+            "gradle_version": "8.8",
+            "recipes_dir": "recipe",
+            "loot_dir": "loot_table",
+            "forge_version": "65.1.10",
+            "fg_plugin": "[6.0.24,6.2)",
+            "loader_range": "[65,)",
+            "forge_range": "[65,)",
+            "mc_range": "[26.2,26.3)",
+            "pack_format": "64"
+          },
+          "mappings": [
+            {
+              "id": "official",
+              "name": "Mojang (official)"
+            }
+          ],
+          "note": "Для 26.x нужен официальный MDK Forge: встроенный шаблон для этих версий не подходит.",
+          "isNew": true
+        },
+        {
+          "mc": "26.1.2",
+          "java": 25,
+          "vars": {
+            "gradle_version": "8.8",
+            "recipes_dir": "recipe",
+            "loot_dir": "loot_table",
+            "forge_version": "64.1.8",
+            "fg_plugin": "[6.0.24,6.2)",
+            "loader_range": "[64,)",
+            "forge_range": "[64,)",
+            "mc_range": "[26.1.2,26.2)",
+            "pack_format": "64"
+          },
+          "mappings": [
+            {
+              "id": "official",
+              "name": "Mojang (official)"
+            }
+          ],
+          "note": "Для 26.x нужен официальный MDK Forge: встроенный шаблон для этих версий не подходит.",
+          "isNew": true
+        },
+        {
+          "mc": "1.21.11",
+          "java": 21,
+          "vars": {
+            "gradle_version": "8.8",
+            "recipes_dir": "recipe",
+            "loot_dir": "loot_table",
+            "forge_version": "61.2.6",
+            "fg_plugin": "[6.0.24,6.2)",
+            "loader_range": "[61,)",
+            "forge_range": "[61,)",
+            "mc_range": "[1.21.11,1.22)",
+            "pack_format": "64"
+          },
+          "mappings": [
+            {
+              "id": "official",
+              "name": "Mojang (official)"
+            }
+          ],
+          "note": "pack_format подставлен приблизительно — проверьте pack.mcmeta.",
+          "isNew": true
+        },
+        {
+          "mc": "1.21.8",
+          "java": 21,
+          "vars": {
+            "gradle_version": "8.8",
+            "recipes_dir": "recipe",
+            "loot_dir": "loot_table",
+            "forge_version": "58.1.26",
+            "fg_plugin": "[6.0.24,6.2)",
+            "loader_range": "[58,)",
+            "forge_range": "[58,)",
+            "mc_range": "[1.21.8,1.22)",
+            "pack_format": "64"
+          },
+          "mappings": [
+            {
+              "id": "official",
+              "name": "Mojang (official)"
+            }
+          ],
+          "isNew": true
+        },
+        {
+          "mc": "1.21.4",
+          "java": 21,
+          "vars": {
+            "gradle_version": "8.8",
+            "recipes_dir": "recipe",
+            "loot_dir": "loot_table",
+            "forge_version": "54.1.22",
+            "fg_plugin": "[6.0.24,6.2)",
+            "loader_range": "[54,)",
+            "forge_range": "[54,)",
+            "mc_range": "[1.21.4,1.22)",
+            "pack_format": "46"
+          },
+          "mappings": [
+            {
+              "id": "official",
+              "name": "Mojang (official)"
+            }
+          ]
+        },
+        {
+          "mc": "1.21.1",
+          "java": 21,
+          "vars": {
+            "gradle_version": "8.8",
+            "recipes_dir": "recipe",
+            "loot_dir": "loot_table",
+            "forge_version": "52.1.22",
+            "fg_plugin": "[6.0.24,6.2)",
+            "loader_range": "[52,)",
+            "forge_range": "[52,)",
+            "mc_range": "[1.21.1,1.22)",
+            "pack_format": "34"
+          },
+          "mappings": [
+            {
+              "id": "official",
+              "name": "Mojang (official)"
+            }
+          ]
+        },
+        {
+          "mc": "1.20.6",
+          "java": 21,
+          "vars": {
+            "gradle_version": "8.8",
+            "recipes_dir": "recipes",
+            "loot_dir": "loot_tables",
+            "forge_version": "50.2.17",
+            "fg_plugin": "[6.0.24,6.2)",
+            "loader_range": "[50,)",
+            "forge_range": "[50,)",
+            "mc_range": "[1.20.6,1.21)",
+            "pack_format": "32"
+          },
+          "mappings": [
+            {
+              "id": "official",
+              "name": "Mojang (official)"
+            }
+          ]
+        },
+        {
+          "mc": "1.20.4",
+          "java": 17,
+          "vars": {
+            "gradle_version": "8.8",
+            "recipes_dir": "recipes",
+            "loot_dir": "loot_tables",
+            "forge_version": "49.2.13",
+            "fg_plugin": "[6.0.24,6.2)",
+            "loader_range": "[49,)",
+            "forge_range": "[49,)",
+            "mc_range": "[1.20.4,1.21)",
+            "pack_format": "22"
+          },
+          "mappings": [
+            {
+              "id": "official",
+              "name": "Mojang (official)"
+            }
+          ]
+        },
+        {
+          "mc": "1.20.1",
+          "java": 17,
+          "vars": {
+            "gradle_version": "8.8",
+            "recipes_dir": "recipes",
+            "loot_dir": "loot_tables",
+            "forge_version": "47.4.28",
+            "fg_plugin": "[6.0.24,6.2)",
+            "loader_range": "[47,)",
+            "forge_range": "[47,)",
+            "mc_range": "[1.20.1,1.21)",
+            "pack_format": "15"
+          },
+          "mappings": [
+            {
+              "id": "official",
+              "name": "Mojang (official)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "neoforge",
+      "name": "NeoForge",
+      "tagline": "Современный форк Forge с активной разработкой.",
+      "metadataFile": "neoforge.mods.toml",
+      "entries": [
+        {
+          "mc": "26.4.1",
+          "java": 25,
+          "vars": {
+            "gradle_version": "9.2.1",
+            "recipes_dir": "recipe",
+            "loot_dir": "loot_table",
+            "neo_version": "26.4.1.5-beta",
+            "moddev_version": "2.0.151",
+            "loader_range": "[1,)",
+            "neo_range": "[26.4,)",
+            "mc_range": "[26.4.1,26.5)"
+          },
+          "mappings": [
+            {
+              "id": "official",
+              "name": "Mojang (official)"
+            }
+          ],
+          "note": "Для этой версии у NeoForge пока только бета-сборки.",
+          "isNew": true
+        },
+        {
+          "mc": "26.3",
+          "java": 25,
+          "vars": {
+            "gradle_version": "9.2.1",
+            "recipes_dir": "recipe",
+            "loot_dir": "loot_table",
+            "neo_version": "26.3.0.119",
+            "moddev_version": "2.0.151",
+            "loader_range": "[1,)",
+            "neo_range": "[26.3,)",
+            "mc_range": "[26.3,26.4)"
+          },
+          "mappings": [
+            {
+              "id": "official",
+              "name": "Mojang (official)"
+            }
+          ],
+          "isNew": true
+        },
+        {
+          "mc": "26.2",
+          "java": 25,
+          "vars": {
+            "gradle_version": "9.2.1",
+            "recipes_dir": "recipe",
+            "loot_dir": "loot_table",
+            "neo_version": "26.2.0.95",
+            "moddev_version": "2.0.151",
+            "loader_range": "[1,)",
+            "neo_range": "[26.2,)",
+            "mc_range": "[26.2,26.3)"
+          },
+          "mappings": [
+            {
+              "id": "official",
+              "name": "Mojang (official)"
+            }
+          ],
+          "isNew": true
+        },
+        {
+          "mc": "26.1.2",
+          "java": 25,
+          "vars": {
+            "gradle_version": "9.2.1",
+            "recipes_dir": "recipe",
+            "loot_dir": "loot_table",
+            "neo_version": "26.1.2.130",
+            "moddev_version": "2.0.151",
+            "loader_range": "[1,)",
+            "neo_range": "[26.1,)",
+            "mc_range": "[26.1.2,26.2)"
+          },
+          "mappings": [
+            {
+              "id": "official",
+              "name": "Mojang (official)"
+            }
+          ],
+          "isNew": true
+        },
+        {
+          "mc": "1.21.11",
+          "java": 21,
+          "vars": {
+            "gradle_version": "9.2.1",
+            "recipes_dir": "recipe",
+            "loot_dir": "loot_table",
+            "neo_version": "21.11.48",
+            "moddev_version": "2.0.151",
+            "loader_range": "[1,)",
+            "neo_range": "[21.11,)",
+            "mc_range": "[1.21.11,1.22)"
+          },
+          "mappings": [
+            {
+              "id": "official",
+              "name": "Mojang (official)"
+            }
+          ],
+          "isNew": true
+        },
+        {
+          "mc": "1.21.8",
+          "java": 21,
+          "vars": {
+            "gradle_version": "9.2.1",
+            "recipes_dir": "recipe",
+            "loot_dir": "loot_table",
+            "neo_version": "21.8.57",
+            "moddev_version": "2.0.151",
+            "loader_range": "[1,)",
+            "neo_range": "[21.8,)",
+            "mc_range": "[1.21.8,1.22)"
+          },
+          "mappings": [
+            {
+              "id": "official",
+              "name": "Mojang (official)"
+            }
+          ],
+          "isNew": true
+        },
+        {
+          "mc": "1.21.4",
+          "java": 21,
+          "vars": {
+            "gradle_version": "8.14.3",
+            "recipes_dir": "recipe",
+            "loot_dir": "loot_table",
+            "neo_version": "21.4.161",
+            "moddev_version": "2.0.151",
+            "loader_range": "[1,)",
+            "neo_range": "[21.4,)",
+            "mc_range": "[1.21.4,1.22)"
+          },
+          "mappings": [
+            {
+              "id": "official",
+              "name": "Mojang (official)"
+            }
+          ]
+        },
+        {
+          "mc": "1.21.1",
+          "java": 21,
+          "vars": {
+            "gradle_version": "8.14.3",
+            "recipes_dir": "recipe",
+            "loot_dir": "loot_table",
+            "neo_version": "21.1.268",
+            "moddev_version": "2.0.151",
+            "loader_range": "[1,)",
+            "neo_range": "[21.1,)",
+            "mc_range": "[1.21.1,1.22)"
+          },
+          "mappings": [
+            {
+              "id": "official",
+              "name": "Mojang (official)"
+            }
+          ]
+        },
+        {
+          "mc": "1.20.6",
+          "java": 21,
+          "vars": {
+            "gradle_version": "9.2.1",
+            "recipes_dir": "recipes",
+            "loot_dir": "loot_tables",
+            "neo_version": "20.6.144",
+            "moddev_version": "2.0.151",
+            "loader_range": "[1,)",
+            "neo_range": "[20.6,)",
+            "mc_range": "[1.20.6,1.21)"
+          },
+          "mappings": [
+            {
+              "id": "official",
+              "name": "Mojang (official)"
+            }
+          ]
+        },
+        {
+          "mc": "1.20.4",
+          "java": 17,
+          "vars": {
+            "gradle_version": "9.2.1",
+            "recipes_dir": "recipes",
+            "loot_dir": "loot_tables",
+            "neo_version": "20.4.253",
+            "moddev_version": "2.0.151",
+            "loader_range": "[1,)",
+            "neo_range": "[20.4,)",
+            "mc_range": "[1.20.4,1.21)"
+          },
+          "mappings": [
+            {
+              "id": "official",
+              "name": "Mojang (official)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quilt",
+      "name": "Quilt",
+      "tagline": "Сообщественный форк Fabric с расширенным API.",
+      "metadataFile": "quilt.mod.json",
+      "entries": [
+        {
+          "mc": "1.21.1",
+          "java": 21,
+          "note": "Версии Quilt не сверены с официальным источником — проверьте на quiltmc.org/en/dev перед сборкой.",
+          "vars": {
+            "gradle_version": "8.8",
+            "recipes_dir": "recipe",
+            "loot_dir": "loot_table",
+            "loader_version": "0.27.1",
+            "loom_version": "1.9.+",
+            "qfapi_version": "11.0.0-alpha.3+0.102.0-1.21",
+            "quilt_mappings": "1.21.1+build.1"
+          },
+          "mappings": [
+            {
+              "id": "quilt",
+              "name": "Quilt Mappings",
+              "snippet": "mappings loom.layered { addLayer(quiltMappings.mappings(\"org.quiltmc:quilt-mappings:${project.quilt_mappings}:v2\")) }"
+            },
+            {
+              "id": "mojmap",
+              "name": "Mojang (official)",
+              "snippet": "mappings loom.officialMojangMappings()"
+            }
+          ]
+        },
+        {
+          "mc": "1.20.1",
+          "java": 17,
+          "note": "Версии Quilt не сверены с официальным источником — проверьте на quiltmc.org/en/dev перед сборкой.",
+          "vars": {
+            "gradle_version": "8.8",
+            "recipes_dir": "recipes",
+            "loot_dir": "loot_tables",
+            "loader_version": "0.26.4",
+            "loom_version": "1.9.+",
+            "qfapi_version": "7.5.0+0.100.0-1.20.1",
+            "quilt_mappings": "1.20.1+build.23"
+          },
+          "mappings": [
+            {
+              "id": "quilt",
+              "name": "Quilt Mappings",
+              "snippet": "mappings loom.layered { addLayer(quiltMappings.mappings(\"org.quiltmc:quilt-mappings:${project.quilt_mappings}:v2\")) }"
+            },
+            {
+              "id": "mojmap",
+              "name": "Mojang (official)",
+              "snippet": "mappings loom.officialMojangMappings()"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
