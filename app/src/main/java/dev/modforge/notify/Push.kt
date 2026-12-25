@@ -24,6 +24,10 @@ object Push {
 
 class PushService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
+        message.data["note"]?.let {
+            Notifications.note(this, it)
+            return
+        }
         message.data["app"]?.let { version ->
             val current = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
             if (AppUpdate.isNewer(version, current)) Notifications.appUpdate(this, version)

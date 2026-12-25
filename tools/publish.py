@@ -100,6 +100,7 @@ def clean(path, text):
         text = re.sub(BLANK[rel], '\\1\\2', text)
     text = re.sub('(?m)[ \\t]+$', '', text)
     return re.sub('\\n{3,}', '\n\n', text)
+STUB = {'app/src/main/java/dev/modforge/owner/OwnerTestPush.kt': 'package dev.modforge.owner\n\nimport androidx.compose.runtime.Composable\n\n@Composable\nfun OwnerTestPush() {}\n'}
 
 def export(out):
     for item in INCLUDE:
@@ -110,6 +111,9 @@ def export(out):
                 continue
             dst = out / rel
             dst.parent.mkdir(parents=True, exist_ok=True)
+            if rel.as_posix() in STUB:
+                dst.write_text(STUB[rel.as_posix()], encoding='utf-8')
+                continue
             if 'assets' not in rel.parts and f.suffix in ('.kt', '.kts', '.java', '.xml', '.pro', '.properties', '.py', '.yml', '.md', '.json'):
                 text = clean(rel, f.read_text(encoding='utf-8'))
                 if SECRET.search(text):

@@ -204,6 +204,7 @@ fun SettingsScreen(
                         }
                         SettingsPage.NOTIFICATIONS -> {
                             NotificationRows()
+                            dev.modforge.owner.OwnerTestPush()
                         }
                         SettingsPage.EDITOR -> {
                             FontSizeRow(settings)

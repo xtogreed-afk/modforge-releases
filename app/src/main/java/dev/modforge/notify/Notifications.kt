@@ -127,6 +127,12 @@ object Notifications {
         show(ctx, 4503, NotificationCompat.Builder(ctx, "backup_done").setContentTitle("Бэкап").setContentText(text).setAutoCancel(true))
     }
 
+    fun note(ctx: Context, text: String) {
+        ctx.getSystemService(NotificationManager::class.java)
+            .createNotificationChannel(NotificationChannel("note", "Сообщения ModForge", NotificationManager.IMPORTANCE_HIGH))
+        show(ctx, 4505, NotificationCompat.Builder(ctx, "note").setContentTitle("ModForge").setContentText(text).setAutoCancel(true))
+    }
+
     fun subscriptionEnding(ctx: Context): Boolean {
         if (!NotificationManagerCompat.from(ctx).areNotificationsEnabled()) return false
         ctx.getSystemService(NotificationManager::class.java)
