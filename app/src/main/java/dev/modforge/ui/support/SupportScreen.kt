@@ -113,7 +113,7 @@ private sealed class RateState {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SupportScreen(onBack: () -> Unit) {
+fun SupportScreen(onBack: () -> Unit, handleBack: Boolean = true) {
     val ctx = LocalContext.current
     val store = remember { SupportStore(ctx) }
     var code by remember { mutableStateOf(store.code) }
@@ -127,7 +127,7 @@ fun SupportScreen(onBack: () -> Unit) {
     val expiring = until?.let { daysLeft(it, nowSec) <= 5 } ?: false
     var showPay by remember { mutableStateOf(until == null || expiring) }
 
-    BackHandler(onBack = onBack)
+    BackHandler(enabled = handleBack, onBack = onBack)
 
     val payNano = (rate as? RateState.Ready)?.let { SupportPay.amountNano(SupportConfig.PRICE_USD, SupportConfig.MARGIN_PERCENT, it.usdPerGram) }
     val topAmount: String? = if (until == null || expiring) {

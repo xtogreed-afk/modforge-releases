@@ -20,6 +20,8 @@ class BuildUiState : BuildListener {
     var endedAt by mutableLongStateOf(0L)
 
     var savePrompted by mutableStateOf(false)
+
+    var celebrated by mutableStateOf(false)
     var progress by mutableFloatStateOf(0f)
         private set
     private var stage = 0f
@@ -70,6 +72,7 @@ class BuildUiState : BuildListener {
         startedAt = 0L
         endedAt = 0L
         savePrompted = false
+        celebrated = false
     }
 
     fun asText(): String = lines.joinToString("\n") { it.text }

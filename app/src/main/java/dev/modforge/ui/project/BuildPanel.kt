@@ -1,11 +1,10 @@
 package dev.modforge.ui.project
 
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,7 +35,10 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Publish
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Stop
@@ -50,7 +51,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
@@ -85,6 +85,8 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.modforge.build.BuildPhase
+import dev.modforge.build.BuildStages
+import dev.modforge.build.StageStep
 import dev.modforge.build.BuildUiState
 import dev.modforge.build.Level
 import dev.modforge.build.LogLine
@@ -116,6 +118,8 @@ private fun levelColor(level: Level): Color = when (level) {
 
 private val LOG_HEIGHT = 380.dp
 
+private const val SHOWN_ERRORS = 3
+
 @Composable
 fun BuildProgressView(
     ui: BuildUiState,
@@ -124,6 +128,8 @@ fun BuildProgressView(
     onCopy: (String) -> Unit,
     saveMessage: String?,
     onSaveAs: (File) -> Unit,
+    onPublish: (File) -> Unit,
+    onShare: (File) -> Unit,
     onBack: () -> Unit,
     onClose: () -> Unit,
     gameTest: GameTestState? = null,
@@ -147,6 +153,7 @@ fun BuildProgressView(
     var confirmStop by remember { mutableStateOf(false) }
     var showExtra by remember { mutableStateOf(false) }
     var copied by remember { mutableStateOf(false) }
+    var bigLog by remember { mutableStateOf(false) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val uri = LocalUriHandler.current
     val ctx = LocalContext.current
@@ -158,17 +165,18 @@ fun BuildProgressView(
 
     LaunchedEffect(running) { while (running) { now = System.currentTimeMillis(); delay(1000) } }
     LaunchedEffect(copied) { if (copied) { delay(1500); copied = false } }
+
+    val haptic = LocalHapticFeedback.current
+    LaunchedEffect(phase) {
+        if (phase == BuildPhase.Failed && !ui.celebrated) {
+            haptic.performHapticFeedback(HapticFeedbackType.Reject)
+            ui.celebrated = true
+        }
+    }
+
+    LaunchedEffect(phase) { if (phase == BuildPhase.Failed && errors > 0) tab = 3 }
     val elapsed = (if (ui.endedAt > 0) ui.endedAt else now) - ui.startedAt
     val copy: (String) -> Unit = { onCopy(it); copied = true }
-
-    val (bg, fg) = when {
-        failed -> cs.errorContainer to cs.onErrorContainer
-        phase == BuildPhase.Success -> cs.tertiaryContainer to cs.onTertiaryContainer
-        else -> cs.primaryContainer to cs.onPrimaryContainer
-    }
-    val bgA by animateColorAsState(bg, label = "heroBg")
-    val fgA by animateColorAsState(fg, label = "heroFg")
-    val shown by animateFloatAsState(if (phase == BuildPhase.Success) 1f else ui.progress, label = "pct")
 
     val title = when (phase) {
         BuildPhase.Running -> "Идёт сборка"
@@ -185,42 +193,35 @@ fun BuildProgressView(
         BuildPhase.Form -> ""
     }
 
+    val stages = BuildStages.of(
+        steps.map { StageStep(it.name, it.done, it.running, it.failed) },
+        finished = !running, success = phase == BuildPhase.Success,
+    )
+    val counter = if (running) "${(ui.progress * 100).toInt()}% · ${formatElapsed(elapsed)}" else formatElapsed(elapsed)
+    val mainJar = ui.outcome?.takeIf { it.success }?.jars?.let(ZalithLayout::mainJar)
+
     Column(
-        Modifier.fillMaxWidth().fillMaxHeight(0.9f).padding(16.dp),
+        Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Surface(shape = RoundedCornerShape(24.dp), color = bgA, contentColor = fgA) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        StatusBadge(phase, fgA)
-                        Column(Modifier.weight(1f)) {
-                            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            AnimatedContent(subtitle, label = "subtitle") {
-                                Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text("${(shown * 100).toInt()}%", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                            Text(formatElapsed(elapsed), style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace)
-                        }
-                    }
-                    if (running) {
-                        WaveProgress(ui.progress)
-                    } else {
-                        LinearProgressIndicator(
-                            progress = { shown },
-                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
-                            color = fgA,
-                            trackColor = fgA.copy(alpha = 0.18f),
-                        )
-                    }
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (steps.isNotEmpty()) Pill("${steps.count { it.done }}/${steps.size} шагов", fgA) { tab = 1 }
-                        if (upToDate > 0) Pill("UP-TO-DATE $upToDate", fgA) { tab = 2 }
-                        if (cached > 0) Pill("из кэша $cached", fgA) { tab = 2 }
-                        if (warnings > 0) Pill("⚠ $warnings", fgA) { tab = 3 }
-                        if (errors > 0) Pill("✕ $errors", fgA) { tab = 3 }
+            BuildHero(phase, title, subtitle, counter, celebrate = !ui.celebrated, onCelebrated = {
+                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                ui.celebrated = true
+            })
+            if (phase != BuildPhase.Success) StageList(stages)
+            if (running) WaveProgress(ui.progress)
+
+            if (phase == BuildPhase.Failed) {
+                val found = remember(ui.lines.size) {
+                    ui.lines.filter { it.level == Level.ERROR }.distinctBy { it.text }
+                        .sortedBy { if (BuildErrorLinks.find(it.text) != null) 0 else 1 }
+                }
+                if (found.isNotEmpty()) {
+                    Text("Что сломалось", style = MaterialTheme.typography.titleMedium)
+                    found.take(SHOWN_ERRORS).forEach { ProblemCard(it, copy, openSource) }
+                    TextButton(onClick = { copy(found.joinToString("\n") { l -> l.text }) }) {
+                        Text(if (found.size > SHOWN_ERRORS) "Копировать все ошибки (${found.size})" else "Копировать ошибки")
                     }
                 }
             }
@@ -232,18 +233,9 @@ fun BuildProgressView(
                     val extra = o.jars.filter { it != main }
                     if (gameTest != null && main != null) GameTestCard(gameTest, main)
                     saveMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = cs.primary) }
-                    Row(Modifier.horizontalScroll(rememberScrollState())) {
-                        main?.let { jar ->
-                            TextButton(onClick = { onSaveAs(jar) }) {
-                                Icon(Icons.Rounded.Download, null, Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text("Сохранить jar (${formatSize(jar.length())})")
-                            }
-                        }
-                        if (extra.isNotEmpty()) {
-                            TextButton(onClick = { showExtra = !showExtra }) {
-                                Text(if (showExtra) "Скрыть исходники" else "Исходники (${extra.size})")
-                            }
+                    if (extra.isNotEmpty()) {
+                        TextButton(onClick = { showExtra = !showExtra }) {
+                            Text(if (showExtra) "Скрыть исходники" else "Исходники (${extra.size})")
                         }
                     }
                     if (showExtra) extra.forEach { jar -> JarCard(jar) { onSaveAs(jar) } }
@@ -257,6 +249,18 @@ fun BuildProgressView(
                 }
             }
 
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val tint = MaterialTheme.colorScheme.primary
+                if (steps.isNotEmpty()) Pill("${steps.count { it.done }}/${steps.size} шагов", tint) { tab = 1 }
+                if (upToDate > 0) Pill("UP-TO-DATE $upToDate", tint) { tab = 2 }
+                if (cached > 0) Pill("из кэша $cached", tint) { tab = 2 }
+                if (warnings > 0) Pill("⚠ $warnings", tint) { tab = 3 }
+                if (errors > 0) Pill("✕ $errors", MaterialTheme.colorScheme.error) { tab = 3 }
+            }
+
+            TextButton(onClick = { bigLog = !bigLog }, modifier = Modifier.align(Alignment.End)) {
+                Text(if (bigLog) "Уменьшить журнал" else "Увеличить журнал")
+            }
             PrimaryTabRow(selectedTabIndex = tab) {
                 Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Журнал") })
                 Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(if (steps.isEmpty()) "Шаги" else "Шаги ${steps.size}") })
@@ -264,7 +268,7 @@ fun BuildProgressView(
                 Tab(selected = tab == 3, onClick = { tab = 3 }, text = { Text(if (warnings + errors == 0) "Проблемы" else "Проблемы ${warnings + errors}") })
             }
 
-            Box(Modifier.fillMaxWidth().height(LOG_HEIGHT)) {
+            Box(Modifier.fillMaxWidth().height(if (bigLog) LOG_HEIGHT * 1.6f else LOG_HEIGHT)) {
                 AnimatedContent(tab, label = "tab") { t ->
                     when (t) {
                         0 -> LogTab(ui.lines, running, filter, { filter = it }, level, { level = it }, copy, openSource)
@@ -292,9 +296,17 @@ fun BuildProgressView(
                     Spacer(Modifier.width(6.dp))
                     Text("Остановить")
                 }
+            } else if (mainJar != null) {
+                BuildSplitButton(
+                    main = SplitAction("Опубликовать", Icons.Rounded.Publish) { onPublish(mainJar) },
+                    more = listOf(
+                        SplitAction("Отправить jar", Icons.Rounded.Share) { onShare(mainJar) },
+                        SplitAction("Сохранить jar (${formatSize(mainJar.length())})", Icons.Rounded.Download) { onSaveAs(mainJar) },
+                        SplitAction("Собрать заново", Icons.Rounded.Refresh) { onBack() },
+                    ),
+                )
             } else {
-                TextButton(onClick = onClose) { Text("Закрыть") }
-                FilledTonalButton(onClick = onBack) { Text(if (phase == BuildPhase.Success) "Новая сборка" else "Повторить") }
+                FilledTonalButton(onClick = onBack) { Text("Повторить") }
             }
         }
     }
@@ -307,23 +319,6 @@ fun BuildProgressView(
             confirmButton = { TextButton(onClick = { confirmStop = false; onStop() }) { Text("Остановить") } },
             dismissButton = { TextButton(onClick = { confirmStop = false }) { Text("Продолжить") } },
         )
-    }
-}
-
-@Composable
-private fun StatusBadge(phase: BuildPhase, tint: Color) {
-    Box(Modifier.size(48.dp).clip(CircleShape).background(tint.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-        Crossfade(phase, label = "badge") { p ->
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                when (p) {
-                    BuildPhase.Running -> CircularProgressIndicator(Modifier.size(26.dp), color = tint, strokeWidth = 3.dp)
-                    BuildPhase.Success -> Icon(Icons.Rounded.CheckCircle, null, Modifier.size(28.dp), tint = tint)
-                    BuildPhase.Failed -> Icon(Icons.Rounded.Error, null, Modifier.size(28.dp), tint = tint)
-                    BuildPhase.Cancelled -> Icon(Icons.Rounded.Cancel, null, Modifier.size(28.dp), tint = tint)
-                    BuildPhase.Form -> {}
-                }
-            }
-        }
     }
 }
 
@@ -517,6 +512,9 @@ private fun ProblemCard(l: LogLine, onCopy: (String) -> Unit, onOpenSource: ((So
                     textDecoration = if (ref != null) TextDecoration.Underline else null,
                 )
                 Text(body, style = MaterialTheme.typography.bodySmall)
+                if (ref != null) TextButton(onClick = { onOpenSource?.invoke(ref) }, contentPadding = PaddingValues(0.dp)) {
+                    Text("Открыть строку ${ref.line}")
+                }
             }
         }
     }

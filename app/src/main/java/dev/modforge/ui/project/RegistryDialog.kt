@@ -118,11 +118,7 @@ fun RegistryDialog(
     val hasLoot = ok && fileExists("src/main/resources/data/$modId/${Mc.lootDir(mcVersion)}/blocks/${name.trim()}.json")
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
-        ) {
+        ToolSurface(onDismiss) {
             Column(
                 Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),

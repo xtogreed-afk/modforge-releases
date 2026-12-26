@@ -8,7 +8,7 @@ import java.util.zip.ZipOutputStream
 
 object Backup {
 
-    private val SKIP = setOf(".gradle", "build", ".idea", "run", ".kotlin", ".git")
+    internal val SKIP = setOf(".gradle", "build", ".idea", "run", ".kotlin", ".git")
 
     fun zip(projectsRoot: File, out: OutputStream, check: () -> Unit = {}): Int {
         var count = 0

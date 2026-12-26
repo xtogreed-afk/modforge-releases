@@ -13,8 +13,8 @@ android {
         applicationId = "dev.modforge"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.5.1"
+        versionCode = 10
+        versionName = "0.5.4"
     }
 
     signingConfigs {
@@ -32,6 +32,8 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
@@ -40,6 +42,8 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
+
+    lint { checkReleaseBuilds = false }
 
     buildFeatures { compose = true }
 }

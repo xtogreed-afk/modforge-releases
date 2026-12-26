@@ -150,8 +150,10 @@ object Notifications {
     fun appUpdate(ctx: Context, version: String) {
         val m = NotificationManagerCompat.from(ctx)
         if (!m.areNotificationsEnabled()) return
+        val prefs = ctx.getSharedPreferences("notify", Context.MODE_PRIVATE)
+        if (prefs.getString("app_notified", null) == version) return
         ctx.getSystemService(NotificationManager::class.java)
-            .createNotificationChannel(NotificationChannel("app_update", "Обновления ModForge", NotificationManager.IMPORTANCE_HIGH))
+            .createNotificationChannel(NotificationChannel("app_update", ctx.getString(R.string.update_channel), NotificationManager.IMPORTANCE_HIGH))
         val intent = Intent(ctx, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             .putExtra(AppUpdate.EXTRA, true)
@@ -161,12 +163,13 @@ object Notifications {
                 4501,
                 NotificationCompat.Builder(ctx, "app_update")
                     .setSmallIcon(R.drawable.ic_stat_build)
-                    .setContentTitle("Вышло обновление ModForge")
-                    .setContentText("Версия $version")
+                    .setContentTitle(ctx.getString(R.string.update_notify_title))
+                    .setContentText(ctx.getString(R.string.update_notify_text, version))
                     .setContentIntent(tap)
                     .setAutoCancel(true)
                     .build(),
             )
+            prefs.edit().putString("app_notified", version).apply()
         } catch (_: SecurityException) {
         }
     }

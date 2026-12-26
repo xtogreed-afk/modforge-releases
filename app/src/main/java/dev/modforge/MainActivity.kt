@@ -13,14 +13,15 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.platform.createLifecycleAwareWindowRecomposer
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.runtime.CompositionLocalProvider
+import dev.modforge.ui.components.LocalScreenVisibility
+import dev.modforge.ui.components.LocalSharedTransition
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -29,6 +30,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import dev.modforge.ui.nav.Routes
+import dev.modforge.ui.nav.go
+import dev.modforge.ui.nav.openProject
+import dev.modforge.ui.overview.OverviewScreen
+import dev.modforge.ui.project.ProjectRequest
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.modforge.notify.AppUpdate
@@ -50,8 +62,6 @@ import dev.modforge.ui.support.SupportScreen
 import dev.modforge.ui.theme.ModForgeTheme
 import dev.modforge.ui.wizard.WizardScreen
 
-private enum class Screen { Boot, Login, Home, Wizard, Project, Support, Settings }
-
 class MainActivity : ComponentActivity() {
     private val appVm: AppViewModel by viewModels()
 
@@ -66,6 +76,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        AppUpdate.check(this)
         dev.modforge.build.GitHubBackup.onVisible(this, true)
         val app = applicationContext
         runCatching { dev.modforge.build.ReleasePublisher.start(app) }
@@ -91,6 +102,7 @@ class MainActivity : ComponentActivity() {
         Toast.makeText(this, text, Toast.LENGTH_LONG).show()
     }
 
+    @OptIn(ExperimentalSharedTransitionApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
@@ -98,7 +110,6 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) {
             activateFrom(intent)
             openBuildFrom(intent)
-            AppUpdate.check(this)
         }
         val settings = (application as ModForgeApp).settings
 
@@ -127,70 +138,119 @@ class MainActivity : ComponentActivity() {
                 val boot by appVm.boot.collectAsStateWithLifecycle()
                 val versions by appVm.versions.collectAsStateWithLifecycle()
                 val mdk by appVm.mdk.collectAsStateWithLifecycle()
-                var screen by rememberSaveable { mutableStateOf(Screen.Boot) }
                 var refresh by rememberSaveable { mutableIntStateOf(0) }
-                var openModId by rememberSaveable { mutableStateOf<String?>(null) }
-
-                var openMain by rememberSaveable { mutableStateOf(false) }
+                val nav = rememberNavController()
+                val route = nav.currentBackStackEntryAsState().value?.destination?.route
 
                 val buildSettings = remember { BuildSettings(applicationContext) }
-                if (screen == Screen.Boot && boot.done) {
-                    screen = if (buildSettings.signedIn || buildSettings.loginSkipped) Screen.Home else Screen.Login
+                LaunchedEffect(route, boot.done) {
+                    if (route == Routes.BOOT && boot.done) {
+                        val next = if (buildSettings.signedIn || buildSettings.loginSkipped) Routes.HOME else Routes.LOGIN
+                        nav.navigate(next) { popUpTo(Routes.BOOT) { inclusive = true } }
+                    }
                 }
 
                 dev.modforge.ui.project.DeleteConfirmDialog()
                 UpdateDialog()
 
                 val wanted = dev.modforge.build.OpenBuild.modId
-                LaunchedEffect(wanted, screen) {
-                    if (wanted == null || screen == Screen.Boot || screen == Screen.Login) return@LaunchedEffect
-                    if (screen != Screen.Project) {
-                        openModId = wanted; openMain = false; screen = Screen.Project
-                    } else if (openModId != wanted) {
+                LaunchedEffect(wanted, route) {
+                    if (wanted == null || route == null || route == Routes.BOOT || route == Routes.LOGIN) return@LaunchedEffect
+                    if (route != Routes.PROJECT) {
+                        nav.openProject(wanted)
+                    } else if (nav.currentBackStackEntry?.arguments?.getString(Routes.ARG_ID) != wanted) {
 
                         dev.modforge.build.OpenBuild.modId = null
                     }
                 }
 
-                if (screen == Screen.Home) dev.modforge.ui.home.RestoreDialog(onRestored = { refresh++ })
+                if (route == Routes.HOME) dev.modforge.ui.home.RestoreDialog(onRestored = { refresh++ })
 
-                AnimatedContent(
-                    targetState = screen,
-                    transitionSpec = {
-                        (slideInHorizontally { it / 3 } + scaleIn(initialScale = 0.9f) + fadeIn()) togetherWith
-                            (slideOutHorizontally { -it / 3 } + scaleOut(targetScale = 0.9f) + fadeOut())
-                    },
-                    label = "root",
-                ) { s ->
-                    when (s) {
-                        Screen.Boot -> BootScreen(boot, onRetry = appVm::retry)
-                        Screen.Login -> LoginScreen(buildSettings, onDone = { screen = Screen.Home })
-                        Screen.Home -> HomeScreen(
-                            onNewProject = { screen = Screen.Wizard },
-                            onOpenProject = { openModId = it; openMain = false; screen = Screen.Project },
+                fun goHome() {
+                    refresh++
+                    nav.popBackStack(Routes.HOME, inclusive = false)
+                }
+
+                SharedTransitionLayout {
+                CompositionLocalProvider(LocalSharedTransition provides this) {
+
+                NavHost(
+                    navController = nav,
+                    startDestination = Routes.BOOT,
+                    enterTransition = { slideInHorizontally { it / 3 } + scaleIn(initialScale = 0.9f) + fadeIn() },
+                    exitTransition = { slideOutHorizontally { -it / 3 } + scaleOut(targetScale = 0.9f) + fadeOut() },
+                    popEnterTransition = { slideInHorizontally { -it / 3 } + scaleIn(initialScale = 0.9f) + fadeIn() },
+                    popExitTransition = { slideOutHorizontally { it / 3 } + scaleOut(targetScale = 0.9f) + fadeOut() },
+                ) {
+                    composable(Routes.BOOT) { BootScreen(boot, onRetry = appVm::retry) }
+                    composable(Routes.LOGIN) {
+                        LoginScreen(buildSettings, onDone = {
+                            nav.navigate(Routes.HOME) { popUpTo(Routes.LOGIN) { inclusive = true } }
+                        })
+                    }
+                    composable(Routes.HOME) {
+                        CompositionLocalProvider(LocalScreenVisibility provides this) {
+                        HomeScreen(
+                            onNewProject = { nav.go(Routes.WIZARD) },
+                            onOpenProject = { nav.openProject(it) },
+                            onOverview = { nav.go(Routes.overview(it)) },
                             refreshKey = refresh,
                             versions = versions,
                             onRefreshVersions = appVm::refreshVersions,
                             mdk = mdk,
                             onPrefetchMdk = appVm::prefetchMdks,
-                            onSupport = { screen = Screen.Support },
-                            onSettings = { screen = Screen.Settings },
+                            onSupport = { nav.go(Routes.SUPPORT) },
+                            onSettings = { nav.go(Routes.SETTINGS) },
                         )
-                        Screen.Settings -> SettingsScreen(onBack = { screen = Screen.Home })
-                        Screen.Support -> key(activations) { SupportScreen(onBack = { screen = Screen.Home }) }
-                        Screen.Wizard -> WizardScreen(
-                            onClose = { refresh++; screen = Screen.Home },
-                            onOpenProject = { id -> refresh++; openModId = id; openMain = true; screen = Screen.Project },
-                        )
-                        Screen.Project -> {
-                            val id = openModId
-                            if (id != null) {
-                                IdeScreen(modId = id, openMain = openMain, onBack = { refresh++; screen = Screen.Home })
-                            } else {
-                                LaunchedEffect(Unit) { screen = Screen.Home }
-                            }
                         }
                     }
+                    composable(
+                        Routes.OVERVIEW,
+                        arguments = listOf(navArgument(Routes.ARG_ID) { type = NavType.StringType }),
+                    ) { entry ->
+                        val id = entry.arguments?.getString(Routes.ARG_ID).orEmpty()
+                        CompositionLocalProvider(LocalScreenVisibility provides this) {
+                        OverviewScreen(
+                            modId = id,
+                            onBack = ::goHome,
+                            onEditor = { file, create ->
+
+                                ProjectRequest.send(id, file, create)
+                                nav.go(Routes.project(id))
+                            },
+                        )
+                        }
+                    }
+                    composable(Routes.SETTINGS) { SettingsScreen(onBack = ::goHome, handleRootBack = false) }
+                    composable(Routes.SUPPORT) {
+                        key(activations) { SupportScreen(onBack = ::goHome, handleBack = false) }
+                    }
+                    composable(Routes.WIZARD) {
+                        WizardScreen(
+                            onClose = ::goHome,
+                            onOpenProject = { id -> refresh++; nav.openProject(id, openMain = true) },
+                        )
+                    }
+                    composable(
+                        Routes.PROJECT,
+                        arguments = listOf(
+                            navArgument(Routes.ARG_ID) { type = NavType.StringType },
+                            navArgument(Routes.ARG_MAIN) { type = NavType.BoolType; defaultValue = false },
+                        ),
+                    ) { entry ->
+                        val id = entry.arguments?.getString(Routes.ARG_ID).orEmpty()
+                        IdeScreen(
+                            modId = id,
+                            openMain = entry.arguments?.getBoolean(Routes.ARG_MAIN) == true,
+                            onBack = {
+                                refresh++
+
+                                if (nav.currentBackStackEntry?.id == entry.id) nav.popBackStack()
+                            },
+                        )
+                    }
+                }
+                }
                 }
             }
         }

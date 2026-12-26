@@ -1,0 +1,14 @@
+<resources>
+    <string name="update_title">Version %1$s is available</string>
+    <string name="update_downloading">Downloading: %1$d%%</string>
+    <string name="update_now">Update</string>
+    <string name="update_later">Later</string>
+    <string name="update_latest">You have the latest version</string>
+    <string name="update_check_failed">Could not check for updates</string>
+    <string name="update_allow_install">Allow installs from ModForge, then tap Update again</string>
+    <string name="update_failed">Update failed: %1$s</string>
+    <string name="update_install_failed">Installation failed: %1$s</string>
+    <string name="update_channel">ModForge updates</string>
+    <string name="update_notify_title">ModForge update available</string>
+    <string name="update_notify_text">Version %1$s</string>
+</resources>

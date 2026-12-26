@@ -112,13 +112,15 @@ fun SettingsScreen(
     modId: String? = null,
     index: IndexControls? = null,
     filesRestored: () -> Unit = {},
+
+    handleRootBack: Boolean = true,
 ) {
     val settings = (LocalContext.current.applicationContext as ModForgeApp).settings
     val wallpaperColors = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     var support by rememberSaveable { mutableStateOf(false) }
     var page by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     val back = { if (page != null) page = null else onBack() }
-    BackHandler(onBack = back)
+    BackHandler(enabled = handleRootBack || page != null, onBack = back)
     val mainScroll = rememberScrollState()
     val barState = rememberTopAppBarState()
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(barState)

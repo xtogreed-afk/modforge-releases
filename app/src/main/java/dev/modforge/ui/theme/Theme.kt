@@ -89,6 +89,7 @@ fun ModForgeTheme(
             colorScheme = colorScheme,
             motionScheme = MotionScheme.expressive(),
             shapes = ModForgeShapes,
+            typography = ModForgeTypography,
             content = content,
         )
     }

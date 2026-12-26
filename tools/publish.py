@@ -125,7 +125,12 @@ def export(out):
 
 def main():
     version = re.search('versionName = "([^"]+)"', (ROOT / 'app/build.gradle.kts').read_text()).group(1)
-    apk = next((ROOT / 'app/build/outputs/apk/debug').glob('*.apk'))
+    apk = next((ROOT / 'app/build/outputs/apk/release').glob('*.apk'))
+    log = (ROOT / 'CHANGELOG.md').read_text(encoding='utf-8')
+    found = re.search(f'(?ms)^## {re.escape(version)}[ \\t]*$(.*?)(?=^## |\\Z)', log)
+    notes = found.group(1).strip() if found else ''
+    if not notes:
+        sys.exit(f'В CHANGELOG.md нет раздела «## {version}»')
     if not ok('gh', 'repo', 'view', REPO):
         run('gh', 'repo', 'create', REPO, '--public', '--add-readme')
     released = ok('gh', 'release', 'view', f'v{version}', '-R', REPO)
@@ -148,6 +153,6 @@ def main():
             return
         named = pathlib.Path(tmp) / f'ModForge-{version}.apk'
         shutil.copy(apk, named)
-        run('gh', 'release', 'create', f'v{version}', str(named), '-R', REPO, '--title', f'ModForge {version}', '--notes', f'Обновление ModForge {version}')
+        run('gh', 'release', 'create', f'v{version}', str(named), '-R', REPO, '--title', f'ModForge {version}', '--notes', notes)
 if __name__ == '__main__':
     main()

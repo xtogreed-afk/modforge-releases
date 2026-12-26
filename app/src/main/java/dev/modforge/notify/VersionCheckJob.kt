@@ -19,6 +19,7 @@ class VersionCheckJob : JobService() {
 
     override fun onStartJob(params: JobParameters): Boolean {
         job = scope.launch {
+            AppUpdate.checkInBackground(applicationContext)
 
             (application as ModForgeApp).repo.refreshVersions()
             jobFinished(params, false)
@@ -33,22 +34,19 @@ class VersionCheckJob : JobService() {
 
     companion object {
         private const val ID = 4400
-        private const val PERIOD = 6 * 3600_000L
+        private const val PERIOD = 3600_000L
 
+        @Suppress("UNUSED_PARAMETER")
         fun sync(context: Context, loaderIds: List<String>) {
             val scheduler = context.getSystemService(JobScheduler::class.java)
-            val prefs = NotifyPrefs(context)
-            if (loaderIds.none { prefs.watches(it) }) {
-                scheduler.cancel(ID)
-            } else if (scheduler.getPendingJob(ID) == null) {
-                scheduler.schedule(
-                    JobInfo.Builder(ID, ComponentName(context, VersionCheckJob::class.java))
-                        .setPeriodic(PERIOD)
-                        .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-                        .setPersisted(true)
-                        .build(),
-                )
-            }
+            if (scheduler.getPendingJob(ID)?.intervalMillis == PERIOD) return
+            scheduler.schedule(
+                JobInfo.Builder(ID, ComponentName(context, VersionCheckJob::class.java))
+                    .setPeriodic(PERIOD)
+                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                    .setPersisted(true)
+                    .build(),
+            )
         }
     }
 }

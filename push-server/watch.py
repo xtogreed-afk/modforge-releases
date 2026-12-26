@@ -72,7 +72,7 @@ def sender():
         nonlocal token
         token = token or access_token(account)
         message = {'message': {'topic': topic, 'data': data, 'android': {'priority': 'HIGH'}}}
-        http(f'https://fcm.googleapis.com/v1/projects/{account['project_id']}/messages:send', json.dumps(message).encode(), {'Authorization': f'Bearer {token}', 'Content-Type': 'application/json'})
+        http(f"https://fcm.googleapis.com/v1/projects/{account['project_id']}/messages:send", json.dumps(message).encode(), {'Authorization': f'Bearer {token}', 'Content-Type': 'application/json'})
     return push
 
 def versions_sender(push):
@@ -80,7 +80,7 @@ def versions_sender(push):
 
 def check_app(state, push):
     url = 'https://api.github.com/repos/xtogreed-afk/modforge-releases/releases/latest'
-    auth = {'Authorization': f'Bearer {os.environ['GITHUB_TOKEN']}'} if os.environ.get('GITHUB_TOKEN') else {}
+    auth = {'Authorization': f"Bearer {os.environ['GITHUB_TOKEN']}"} if os.environ.get('GITHUB_TOKEN') else {}
     try:
         try:
             version = json.loads(http(url, headers=auth))['tag_name'].removeprefix('v')

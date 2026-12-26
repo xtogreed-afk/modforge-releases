@@ -1,5 +1,8 @@
 package dev.modforge.ui.project
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.asImageBitmap
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -104,8 +107,8 @@ fun MobDialog(
         )
     }
 
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+    Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        ToolSurface(onDismiss) {
             Column(
                 Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -123,6 +126,9 @@ fun MobDialog(
                     "В Blockbench: Modded Entity, Box UV. Кости с именами head, left_leg, right_leg, left_arm, right_arm будут двигаться.",
                     style = MaterialTheme.typography.bodySmall,
                 )
+                model?.let { m ->
+                    MobPreview(m, ru.ifBlank { en.ifBlank { name.ifBlank { "Без имени" } } }, hostile, health, damage, speed)
+                }
                 Field("Имя (id), например stone_golem", name, number = false) { name = it }
                 OutlinedTextField(en, { en = it }, label = { Text("Название по-английски") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(ru, { ru = it }, label = { Text("Название по-русски") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -160,6 +166,36 @@ fun MobDialog(
                     ) { Text("Создать") }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun MobPreview(model: BbModel, title: String, hostile: Boolean, health: String, damage: String, speed: String) {
+    val texture = remember(model) {
+        model.texture?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }?.asImageBitmap()
+    }
+    val box = remember(model) { model.size() }
+    val hp = health.trim().replace(',', '.').toFloatOrNull() ?: 0f
+    val hearts = (hp / 2).toInt().coerceIn(0, 10)
+    Surface(
+        shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.secondaryContainer,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (texture != null) {
+                androidx.compose.foundation.Image(
+                    texture, "Текстура модели", Modifier.size(96.dp),
+                    filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
+                )
+            }
+            Text(title, style = MaterialTheme.typography.titleLarge)
+            Text(if (hostile) "Враждебный" else "Мирный", style = MaterialTheme.typography.labelLarge)
+            Text("♥".repeat(hearts) + if (hp > 20) "  ($health)" else "", color = MaterialTheme.colorScheme.error)
+            Text(
+                (if (hostile) "Урон $damage · " else "") + "скорость $speed · хитбокс ${box.first} × ${box.second}",
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
     }
 }

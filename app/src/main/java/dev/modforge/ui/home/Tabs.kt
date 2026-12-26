@@ -1,5 +1,8 @@
 package dev.modforge.ui.home
 
+import dev.modforge.ui.components.ActionCard
+import dev.modforge.ui.components.cardBorder
+import dev.modforge.ui.theme.Spacing
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -60,6 +63,10 @@ private object ExploreState {
     var version by mutableStateOf<String?>(null)
     var mapping by mutableStateOf<String?>(null)
     var category by mutableStateOf(REGISTRY)
+}
+
+internal fun showPresets() {
+    ExploreState.section = Section.PRESETS
 }
 
 private const val REGISTRY = "Регистрация"
@@ -173,9 +180,6 @@ private fun SectionTabs() {
 }
 
 @Composable
-private fun cardBorder() = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))
-
-@Composable
 private fun <T> ChipRow(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { o -> FilterChip(o == selected, { onSelect(o) }, { Text(label(o)) }) }
@@ -223,7 +227,7 @@ internal fun ExploreTab(projects: List<Pair<String, String>>, modifier: Modifier
     val categories = examples.map { it.category }.distinct()
     val category = ExploreState.category.takeIf { it in categories } ?: categories.firstOrNull().orEmpty()
 
-    LazyColumn(modifier, contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(modifier, contentPadding = PaddingValues(Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
         item { Text("Обзор", Modifier.padding(vertical = 12.dp), style = MaterialTheme.typography.headlineMedium) }
         item { SectionTabs() }
         when (ExploreState.section) {
@@ -235,7 +239,7 @@ internal fun ExploreTab(projects: List<Pair<String, String>>, modifier: Modifier
                     )
                 }
                 itemsIndexed(PresetKind.values().toList()) { i, k ->
-                    Box(Modifier.appear(i).pressScale()) { HomeLink(presetIcon(k), k.label, k.hint) { picking = k } }
+                    Box(Modifier.appear(i).pressScale()) { ActionCard(presetIcon(k), k.label, k.hint) { picking = k } }
                 }
             }
             Section.EXAMPLES -> {

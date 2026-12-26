@@ -1,5 +1,9 @@
 package dev.modforge.ui.project
 
+import dev.modforge.ui.components.isWideScreen
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -125,115 +129,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-private class Node(val rel: String, val name: String, val depth: Int, val isDir: Boolean, val file: File)
-
-private val HIDDEN = setOf(".git", ".gradle", "build", ".idea", ".modforge.json")
-
-private val TEXT_NAMES = setOf("LICENSE", "README", "NOTICE", "CREDITS")
-private val TEXT_EXT = setOf(
-    "java", "kt", "kts", "gradle", "json", "mcmeta", "toml", "properties", "yml", "yaml", "cfg", "md", "txt",
-    "xml", "tpl", "gitignore", "gitkeep",
-
-    "pro", "gitattributes", "editorconfig", "conf", "ini", "sh", "bat", "lang", "accesswidener",
-    "mcfunction", "snbt", "vsh", "fsh", "glsl", "csv", "svg",
-)
-private const val MAX_EDIT_BYTES = 1_500_000L
-
-private fun isEditable(f: File): Boolean {
-    if (!f.isFile || f.length() > MAX_EDIT_BYTES) return false
-    val ext = f.name.substringAfterLast('.', "").lowercase()
-    return ext in TEXT_EXT || f.name == "gradlew" || f.name in TEXT_NAMES
-}
-
-private fun flatten(root: File, expanded: Set<String>, hidden: Set<String>): List<Node> {
-    val out = ArrayList<Node>()
-    fun walk(dir: File, rel: String, depth: Int) {
-        val kids = dir.listFiles().orEmpty()
-            .filter { it.name !in hidden }
-            .sortedWith(compareBy({ !it.isDirectory }, { it.name.lowercase() }))
-        for (k in kids) {
-            val r = if (rel.isEmpty()) k.name else "$rel/${k.name}"
-            out += Node(r, k.name, depth, k.isDirectory, k)
-            if (k.isDirectory && r in expanded) walk(k, r, depth + 1)
-        }
-    }
-    walk(root, "", 0)
-    return out
-}
-
-@Composable
-private fun shownHidden(): Set<String> {
-    val settings = (LocalContext.current.applicationContext as ModForgeApp).settings
-    return if (settings.showService) emptySet() else HIDDEN
-}
-
-private fun topLevelItems(root: File): List<String> =
-    root.list().orEmpty().filter { it !in HIDDEN }
-
-private fun allFiles(root: File): List<Node> {
-    val rootPath = root.canonicalPath
-    return root.walkTopDown()
-        .onEnter { it.name !in HIDDEN }
-        .filter { it.isFile && isEditable(it) }
-        .map { f ->
-            val rel = f.canonicalPath.removePrefix(rootPath).trimStart(File.separatorChar).replace(File.separatorChar, '/')
-            Node(rel, f.name, 0, false, f)
-        }
-        .sortedBy { it.rel.lowercase() }
-        .toList()
-}
-
-internal fun editableFiles(root: File): List<SearchFile> {
-    val rootPath = root.canonicalPath
-    return root.walkTopDown()
-        .onEnter { it.name !in HIDDEN }
-        .filter { it.isFile && isEditable(it) }
-        .map { f ->
-            SearchFile(f.canonicalPath.removePrefix(rootPath).trimStart(File.separatorChar).replace(File.separatorChar, '/'), f)
-        }
-        .sortedBy { it.rel.lowercase() }
-        .toList()
-}
-
-private fun parentDirs(rel: String): List<String> {
-    val parts = rel.split('/').dropLast(1)
-    return parts.indices.map { parts.take(it + 1).joinToString("/") }
-}
-
-private val MAIN_ENTRY = Regex("""\bModInitializer\b""")
-
-private fun findMainFile(root: File, pkg: String?): String? {
-    val src = File(root, "src")
-    if (!src.isDirectory) return null
-    val rootPath = root.canonicalPath
-    val pkgPath = pkg?.replace('.', '/')
-    var best: Pair<Int, String>? = null
-    for (f in src.walkTopDown().onEnter { it.name != "build" }.filter { it.isFile && it.extension == "java" }) {
-        val rel = f.canonicalPath.removePrefix(rootPath).trimStart(File.separatorChar).replace(File.separatorChar, '/')
-        var score = 1
-        if (pkgPath != null && "/$pkgPath/" in "/$rel") score += 2
-        if ("/mixin/" in rel) score -= 1
-        val head = runCatching { f.useLines { it.take(80).joinToString("\n") } }.getOrDefault("")
-
-        if ("@Mod(" in head || MAIN_ENTRY.containsMatchIn(head) || "@Mod\n" in head) score += 4
-        if (best == null || score > best.first) best = score to rel
-    }
-    return best?.second
-}
-
-private fun badgeLetter(name: String): String = when (name.substringAfterLast('.', "").lowercase()) {
-    "java" -> "J"
-    "kt", "kts" -> "K"
-    "json", "mcmeta" -> "{}"
-    "toml" -> "T"
-    "xml" -> "<>"
-    "gradle" -> "G"
-    "md" -> "M"
-    "properties" -> "P"
-    "yml", "yaml" -> "Y"
-    else -> "•"
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun IdeScreen(modId: String, openMain: Boolean, onBack: () -> Unit) {
@@ -251,6 +146,7 @@ fun IdeScreen(modId: String, openMain: Boolean, onBack: () -> Unit) {
     var indexVersion by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(modId) { meta = withContext(Dispatchers.IO) { repo.loadMeta(modId) } }
+    LaunchedEffect(modId) { dev.modforge.ui.home.LastProject.set(app, modId) }
 
     LaunchedEffect(meta, indexVersion) {
         val m = meta ?: return@LaunchedEffect
@@ -273,32 +169,17 @@ fun IdeScreen(modId: String, openMain: Boolean, onBack: () -> Unit) {
     }
     var refresh by remember { mutableIntStateOf(0) }
     var showNew by remember { mutableStateOf(false) }
-    var showRecipe by remember { mutableStateOf(false) }
-    var showLoot by remember { mutableStateOf(false) }
-    var showModel by remember { mutableStateOf(false) }
-    var showImport by remember { mutableStateOf(false) }
-    var showTexture by remember { mutableStateOf(false) }
-    var texturePath by remember { mutableStateOf<String?>(null) }
-    var showLang by remember { mutableStateOf(false) }
-    var showRegistry by remember { mutableStateOf(false) }
-    var showPreset by remember { mutableStateOf(false) }
-    var showMob by remember { mutableStateOf(false) }
-    var presetStart by remember { mutableStateOf(dev.modforge.generator.PresetKind.ORE) }
+    val dialogs = remember(modId) { IdeDialogState() }
     LaunchedEffect(dev.modforge.ui.home.OpenPreset.modId) {
         if (dev.modforge.ui.home.OpenPreset.modId == modId) {
-            presetStart = dev.modforge.ui.home.OpenPreset.kind
-            showPreset = true
+            dialogs.presetStart = dev.modforge.ui.home.OpenPreset.kind
+            dialogs.preset = true
             dev.modforge.ui.home.OpenPreset.modId = null
         }
     }
-    var showMixin by remember { mutableStateOf(false) }
-    var showSnippets by remember { mutableStateOf(false) }
     val snippetStore = remember { dev.modforge.generator.SnippetStore(File(app.filesDir, "snippets.json")) }
     var userSnippets by remember { mutableStateOf(listOf<dev.modforge.generator.Snippet>()) }
     LaunchedEffect(Unit) { userSnippets = withContext(Dispatchers.IO) { snippetStore.load() } }
-    var showTag by remember { mutableStateOf(false) }
-    var showAdv by remember { mutableStateOf(false) }
-    var showMeta by remember { mutableStateOf(false) }
     var showBuild by remember { mutableStateOf(false) }
     LaunchedEffect(dev.modforge.build.OpenBuild.modId) {
         if (dev.modforge.build.OpenBuild.modId == modId) {
@@ -348,8 +229,8 @@ fun IdeScreen(modId: String, openMain: Boolean, onBack: () -> Unit) {
     fun open(rel: String) {
 
         if (rel.endsWith(".png") && !dev.modforge.editor.FileOps.isService(rel) && dev.modforge.editor.TexturePaths.parse(rel) != null) {
-            texturePath = rel
-            showTexture = true
+            dialogs.texturePath = rel
+            dialogs.texture = true
             scope.launch { drawer.close() }
             return
         }
@@ -453,7 +334,7 @@ fun IdeScreen(modId: String, openMain: Boolean, onBack: () -> Unit) {
     fun createTag(path: String, content: String): String? = try {
         if (path in tabs) { docs[path]?.let { saveDoc(it) }; closeTab(path) }
         File(root, path).apply { parentFile?.mkdirs(); writeText(content, Charsets.UTF_8) }
-        showTag = false
+        dialogs.tag = false
         refresh++
         open(path)
         null
@@ -481,7 +362,7 @@ fun IdeScreen(modId: String, openMain: Boolean, onBack: () -> Unit) {
             if (plan.metaPath != null && plan.metaText != null) {
                 File(root, metaRel).writeText(plan.metaText, Charsets.UTF_8)
             }
-            showMixin = false
+            dialogs.mixin = false
             refresh++
             indexVersion++
             open(plan.javaPath)
@@ -505,7 +386,7 @@ fun IdeScreen(modId: String, openMain: Boolean, onBack: () -> Unit) {
             val langError = writeLangEntries(dev.modforge.generator.AdvancementWriter.langEntries(cfg.modId, d.name, en, ru))
             if (langError != null) return langError
             File(root, rel).apply { parentFile?.mkdirs(); writeText(json, Charsets.UTF_8) }
-            showAdv = false
+            dialogs.adv = false
             refresh++
             open(rel)
             null
@@ -776,7 +657,7 @@ fun IdeScreen(modId: String, openMain: Boolean, onBack: () -> Unit) {
             )
             runCatching { repo.saveMeta(updated) }
             meta = updated
-            showMeta = false
+            dialogs.meta = false
             refresh++
             scope.launch { snackbar.showSnackbar("Метаданные сохранены") }
             null
@@ -812,7 +693,7 @@ fun IdeScreen(modId: String, openMain: Boolean, onBack: () -> Unit) {
                 if (mainRel in tabs) closeTab(mainRel)
                 mainFile.writeText(it, Charsets.UTF_8)
             }
-            showRegistry = false
+            dialogs.registry = false
             refresh++
             indexVersion++
             open(regRel)
@@ -871,7 +752,7 @@ fun IdeScreen(modId: String, openMain: Boolean, onBack: () -> Unit) {
                 if (mainRel in tabs) closeTab(mainRel)
                 mainFile.writeText(it, Charsets.UTF_8)
             }
-            showPreset = false
+            dialogs.preset = false
             refresh++
             indexVersion++
             open(regRel)
@@ -918,7 +799,7 @@ fun IdeScreen(modId: String, openMain: Boolean, onBack: () -> Unit) {
                 if (rel in tabs) closeTab(rel)
             }
             model.texture?.let { png.parentFile?.mkdirs(); png.writeBytes(it) }
-            showMob = false
+            dialogs.mob = false
             refresh++
             indexVersion++
             open(writer.centralPath(mainRel))
@@ -943,11 +824,45 @@ fun IdeScreen(modId: String, openMain: Boolean, onBack: () -> Unit) {
         }
     }
 
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { saveAll() }
-    BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
-    BackHandler(enabled = !drawer.isOpen) { saveAll(); onBack() }
+    fun openTool(kind: CreateKind) {
+        when (kind) {
+            CreateKind.REGISTRY -> dialogs.registry = true
+            CreateKind.PRESET -> dialogs.preset = true
+            CreateKind.MOB -> dialogs.mob = true
+            CreateKind.RECIPE -> dialogs.recipe = true
+            CreateKind.LOOT -> dialogs.loot = true
+            CreateKind.TAG -> dialogs.tag = true
+            CreateKind.ADVANCEMENT -> dialogs.adv = true
+            CreateKind.TEXTURE -> { dialogs.texturePath = null; dialogs.texture = true }
+            CreateKind.MODEL -> dialogs.model = true
+            CreateKind.IMPORT -> dialogs.importAsset = true
+            CreateKind.MIXIN -> dialogs.mixin = true
+            CreateKind.BUILD -> showBuild = true
+            CreateKind.WORKSHOP -> dialogs.workshop = true
+        }
+    }
 
-    if (selection.active && drawer.isOpen) BackHandler { selection.clear() }
+    LaunchedEffect(meta, ProjectRequest.modId) {
+        if (meta == null || ProjectRequest.modId != modId) return@LaunchedEffect
+        val file = ProjectRequest.file
+        val create = ProjectRequest.create
+        ProjectRequest.modId = null
+        if (file != null) open(file)
+        if (create != null) openTool(create)
+    }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { saveAll() }
+
+    val wide = isWideScreen()
+    var sidePanel by rememberSaveable { mutableStateOf(true) }
+    LaunchedEffect(wide) { if (wide) drawer.close() }
+
+    BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
+
+    val unsaved = docs.values.any { it.dirty }
+    BackHandler(enabled = !drawer.isOpen && unsaved) { saveAll(); onBack() }
+
+    if (selection.active && (drawer.isOpen || wide && sidePanel)) BackHandler { selection.clear() }
 
     LaunchedEffect(drawer.currentValue) { if (drawer.currentValue == DrawerValue.Closed) selection.clear() }
     LaunchedEffect(refresh) { selection.retain { File(root, it).exists() } }
@@ -963,27 +878,41 @@ fun IdeScreen(modId: String, openMain: Boolean, onBack: () -> Unit) {
         d.select(j.second, j.third)
     }
 
+    fun showFiles() {
+        if (wide) sidePanel = !sidePanel else scope.launch { drawer.open() }
+    }
+
+    val fileTree: @Composable () -> Unit = {
+        ProjectDrawer(
+            root = root, refreshKey = refresh, expanded = expanded, activeRel = active,
+            onToggleDir = { rel -> expanded = if (rel in expanded) expanded - rel else expanded + rel },
+            onOpen = ::open,
+            onNewFile = { showNew = true },
+            onTextSearch = { scope.launch { drawer.close() }; showProjectSearch = true },
+            tree = treeActions,
+            selection = selection,
+            selectionActions = selectionActions,
+            onManager = {
+                selection.clear()
+                managerDir = ""
+                scope.launch { drawer.close() }
+            },
+        )
+    }
+
+    Row(Modifier.fillMaxSize()) {
+    if (wide && sidePanel) Surface(Modifier.width(300.dp).fillMaxHeight(), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Box(Modifier.statusBarsPadding().navigationBarsPadding()) { fileTree() }
+    }
+    Box(Modifier.weight(1f).fillMaxHeight()) {
     ModalNavigationDrawer(
         drawerState = drawer,
+        gesturesEnabled = !wide,
         drawerContent = {
             ModalDrawerSheet(Modifier.width(320.dp)) {
 
                 Box(Modifier.fillMaxSize()) {
-                    ProjectDrawer(
-                        root = root, refreshKey = refresh, expanded = expanded, activeRel = active,
-                        onToggleDir = { rel -> expanded = if (rel in expanded) expanded - rel else expanded + rel },
-                        onOpen = ::open,
-                        onNewFile = { showNew = true },
-                        onTextSearch = { scope.launch { drawer.close() }; showProjectSearch = true },
-                        tree = treeActions,
-                        selection = selection,
-                        selectionActions = selectionActions,
-                        onManager = {
-                            selection.clear()
-                            managerDir = ""
-                            scope.launch { drawer.close() }
-                        },
-                    )
+                    if (!wide) fileTree()
                     SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
                 }
             }
@@ -992,69 +921,14 @@ fun IdeScreen(modId: String, openMain: Boolean, onBack: () -> Unit) {
         Scaffold(
             snackbarHost = { SnackbarHost(snackbar) },
             topBar = {
-                TopAppBar(
-                    navigationIcon = {
-                        IconButton(onClick = { saveAll(); onBack() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Назад") }
-                    },
-                    title = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = { scope.launch { drawer.open() } }) {
-                                Icon(Icons.AutoMirrored.Rounded.MenuOpen, "Файлы проекта")
-                            }
-                            Column(Modifier.weight(1f, fill = false)) {
-                                Text(
-                                    meta?.config?.modName ?: modId,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
-                                )
-                                val bs = buildState
-                                val p = indexProgress
-                                if (bs != null) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        CircularProgressIndicator(progress = { bs.second }, modifier = Modifier.size(12.dp), strokeWidth = 2.dp)
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            "${bs.first} ${(bs.second * 100).toInt()}%",
-                                            style = MaterialTheme.typography.labelSmall, maxLines = 1,
-                                            color = MaterialTheme.colorScheme.primary,
-                                        )
-                                    }
-                                } else if (p != null) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        CircularProgressIndicator(progress = { p }, modifier = Modifier.size(12.dp), strokeWidth = 2.dp)
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            "Индексация ${(p * 100).toInt()}%",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.primary,
-                                        )
-                                    }
-                                } else {
-                                    meta?.let {
-                                        Text(
-                                            "${it.loaderName} ${it.config.mcVersion}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    },
-                    actions = {
-                        IconButton(onClick = { doc?.let(::saveDoc) }, enabled = doc?.dirty == true) {
-                            Icon(Icons.Rounded.Save, "Сохранить")
-                        }
-                        IconButton(onClick = { doc?.undo() }, enabled = doc?.canUndo == true) {
-                            Icon(Icons.AutoMirrored.Rounded.Undo, "Отменить")
-                        }
-                        IconButton(onClick = { doc?.redo() }, enabled = doc?.canRedo == true) {
-                            Icon(Icons.AutoMirrored.Rounded.Redo, "Повторить")
-                        }
-                        IconButton(onClick = { find.show(doc, withReplace = true) }, enabled = doc != null) {
-                            Icon(Icons.Rounded.Search, "Найти и заменить в файле")
-                        }
-                    },
+                IdeTopBar(
+                    title = meta?.config?.modName ?: modId,
+                    subtitle = meta?.let { "${it.loaderName} ${it.config.mcVersion}" },
+                    buildState = buildState,
+                    indexProgress = indexProgress,
+                    onBack = { saveAll(); onBack() },
+                    onFiles = { showFiles() },
+                    onPalette = { dialogs.palette = true },
                 )
             },
             bottomBar = {
@@ -1063,7 +937,8 @@ fun IdeScreen(modId: String, openMain: Boolean, onBack: () -> Unit) {
                     buildRunning = dev.modforge.build.BuildController.running,
                     onTab = {
                         if (it == BarTab.Source) saveAll()
-                        barTab = it
+
+                        if (it == BarTab.Create && meta != null) dialogs.workshop = true else barTab = it
                     },
                 )
             },
@@ -1100,11 +975,11 @@ fun IdeScreen(modId: String, openMain: Boolean, onBack: () -> Unit) {
                         },
                     )
                     HorizontalDivider()
-                    EditorPane(doc, completer, snackbar, find, Modifier.weight(1f).fillMaxWidth())
+                    EditorPane(doc, completer, snackbar, find, { saveDoc(doc) }, Modifier.weight(1f).fillMaxWidth())
                 } else {
-                    EmptyState(
+                    IdeEmptyState(
                         modifier = Modifier.weight(1f).fillMaxWidth(),
-                        onOpenFile = { scope.launch { drawer.open() } },
+                        onOpenFile = { showFiles() },
                         onNewFile = { showNew = true },
                         onMain = {
                             scope.launch {
@@ -1116,6 +991,9 @@ fun IdeScreen(modId: String, openMain: Boolean, onBack: () -> Unit) {
                 }
             }
         }
+    }
+
+    }
     }
 
     if (showProjectSearch) {
@@ -1160,96 +1038,59 @@ fun IdeScreen(modId: String, openMain: Boolean, onBack: () -> Unit) {
     }
 
     val recipeMeta = meta
-    if (showRecipe && recipeMeta != null) {
-        val cfg = recipeMeta.config
-        val modItems = remember(refresh) {
-            val lang = File(root, "src/main/resources/assets/${cfg.modId}/lang/en_us.json")
-            if (lang.isFile) dev.modforge.generator.CommonItems.fromLang(lang.readText(Charsets.UTF_8), cfg.modId) else emptyList()
-        }
-        RecipeDialog(
-            mcVersion = cfg.mcVersion,
-            modId = cfg.modId,
-            recipesDir = dev.modforge.data.Mc.recipesDir(cfg.mcVersion),
-            modItems = modItems,
-            fileExists = { File(root, it).exists() },
-            onDismiss = { showRecipe = false },
-            onCreate = { rel, json ->
-                try {
-                    val f = File(root, rel)
-                    f.parentFile?.mkdirs()
-                    f.writeText(json, Charsets.UTF_8)
-                    showRecipe = false
-                    refresh++
-                    open(rel)
-                    null
-                } catch (e: Exception) {
-                    "Не удалось создать: ${e.message ?: e.javaClass.simpleName}"
-                }
-            },
+    meta?.let { m ->
+        IdeGeneratorDialogs(
+            dialogs = dialogs, cfg = m.config, root = root, refresh = refresh, onFilesChanged = { refresh++ },
+            open = ::open, writeLang = ::writeLang, doc = doc, completer = completer, built = built,
+            snippetStore = snippetStore, userSnippets = userSnippets, onUserSnippets = { userSnippets = it },
+            createRegistry = ::createRegistry, createPreset = ::createPreset, createMob = ::createMob,
+            createMixin = ::createMixin, createTag = ::createTag, createAdvancement = ::createAdvancement,
+            saveMetadata = ::saveMetadata, snackbar = snackbar,
         )
     }
 
-    if (showLoot && recipeMeta != null) {
-        val cfg = recipeMeta.config
-        val langText = remember(refresh) {
-            val lang = File(root, "src/main/resources/assets/${cfg.modId}/lang/en_us.json")
-            if (lang.isFile) lang.readText(Charsets.UTF_8) else ""
-        }
-        LootDialog(
-            mcVersion = cfg.mcVersion,
-            modId = cfg.modId,
-            lootDir = dev.modforge.data.Mc.lootDir(cfg.mcVersion),
-            blockNames = remember(langText) { dev.modforge.generator.CommonItems.blocksFromLang(langText, cfg.modId) },
-            modItems = remember(langText) { dev.modforge.generator.CommonItems.fromLang(langText, cfg.modId) },
-            fileExists = { File(root, it).exists() },
-            onDismiss = { showLoot = false },
-            onCreate = { rel, json ->
-                try {
-                    val f = File(root, rel)
-                    f.parentFile?.mkdirs()
-                    f.writeText(json, Charsets.UTF_8)
-                    showLoot = false
-                    refresh++
-                    open(rel)
-                    null
-                } catch (e: Exception) {
-                    "Не удалось создать: ${e.message ?: e.javaClass.simpleName}"
+    if (dialogs.palette) {
+        val actions = buildList {
+            fun cmd(title: String, keywords: String, run: () -> Unit) = add(PaletteAction(title, keywords, run))
+            if (doc != null) {
+                cmd("Сохранить файл", "save") { saveDoc(doc) }
+                cmd("Найти и заменить в файле", "find replace поиск") { find.show(doc, withReplace = true) }
+                cmd("Исправить импорты", "import") {
+                    val msg = fixImports(doc, completer)
+                    scope.launch { snackbar.showSnackbar(msg) }
                 }
-            },
-        )
+                cmd("Закрыть файл", "close вкладка") { closeTab(doc.rel) }
+            }
+            cmd("Поиск по проекту", "grep найти текст") { showProjectSearch = true }
+            cmd("Новый файл", "new создать класс") { showNew = true }
+            cmd("Файлы проекта", "дерево tree") { showFiles() }
+            cmd("Настройки", "settings тема шрифт") { showSettings = true }
+            if (meta != null) {
+                cmd("Сборка", "build jar github") { openTool(CreateKind.BUILD) }
+                cmd("Мастерская", "создать добавить") { openTool(CreateKind.WORKSHOP) }
+                cmd("Блок или предмет", "регистрация item block") { openTool(CreateKind.REGISTRY) }
+                cmd("Заготовки", "preset руда еда") { openTool(CreateKind.PRESET) }
+                cmd("Моб", "mob entity bbmodel") { openTool(CreateKind.MOB) }
+                cmd("Рецепт", "recipe крафт") { openTool(CreateKind.RECIPE) }
+                cmd("Лут-таблица", "loot дроп") { openTool(CreateKind.LOOT) }
+                cmd("Теги", "tag") { openTool(CreateKind.TAG) }
+                cmd("Достижение", "advancement") { openTool(CreateKind.ADVANCEMENT) }
+                cmd("Текстуры", "texture png рисовать") { openTool(CreateKind.TEXTURE) }
+                cmd("Модель", "model json") { openTool(CreateKind.MODEL) }
+                cmd("Импорт модели или текстуры", "import asset") { openTool(CreateKind.IMPORT) }
+                cmd("Mixin", "миксин") { openTool(CreateKind.MIXIN) }
+                cmd("Метаданные мода", "версия автор значок") { dialogs.meta = true }
+                cmd("Название в игре", "lang перевод") { dialogs.lang = true }
+                cmd("Сниппеты", "snippet") { dialogs.snippets = true }
+            }
+        }
+        CommandPalette(root, tabs, actions, onOpen = ::open, onClose = { dialogs.palette = false })
     }
 
-    if (showModel && recipeMeta != null) {
-        val cfg = recipeMeta.config
-        val langText = remember(refresh) {
-            val lang = File(root, "src/main/resources/assets/${cfg.modId}/lang/en_us.json")
-            if (lang.isFile) lang.readText(Charsets.UTF_8) else ""
-        }
-        ModelDialog(
-            mcVersion = cfg.mcVersion,
-            modId = cfg.modId,
-            blockNames = remember(langText) { dev.modforge.generator.CommonItems.blocksFromLang(langText, cfg.modId) },
-            itemNames = remember(langText) { dev.modforge.generator.CommonItems.itemsFromLang(langText, cfg.modId) },
-            fileExists = { File(root, it).exists() },
-            onDismiss = { showModel = false },
-            onCreate = { files, lang ->
-                val langError = writeLang(lang)
-                if (langError != null) langError else try {
-                    files.forEach { gf ->
-                        val f = File(root, gf.path)
-                        f.parentFile?.mkdirs()
-                        f.writeText(gf.content, Charsets.UTF_8)
-                    }
-                    showModel = false
-                    refresh++
-                    open(files.first().path)
-                    null
-                } catch (e: Exception) {
-                    "Не удалось создать: ${e.message ?: e.javaClass.simpleName}"
-                }
-            },
-        )
-    }
+    if (dialogs.workshop) Workshop(
+        onClose = { dialogs.workshop = false },
+        onPick = { dialogs.workshop = false; openTool(it) },
+    )
 
     barTab?.let { t ->
         IdeBottomSheet(
@@ -1269,27 +1110,16 @@ fun IdeScreen(modId: String, openMain: Boolean, onBack: () -> Unit) {
             a = BarActions(
                 findInFile = { find.show(doc, withReplace = true) },
                 projectSearch = { showProjectSearch = true },
-                files = { scope.launch { drawer.open() } },
-                recipe = { showRecipe = true },
-                loot = { showLoot = true },
-                model = { showModel = true },
-                importAsset = { showImport = true },
-                texture = { texturePath = null; showTexture = true },
-                registry = { showRegistry = true },
-                preset = { showPreset = true },
-                mob = { showMob = true },
-                mixin = { showMixin = true },
-                tag = { showTag = true },
-                adv = { showAdv = true },
+                files = { showFiles() },
                 build = { showBuild = true },
                 newFile = { showNew = true },
-                meta = { showMeta = true },
-                lang = { showLang = true },
+                meta = { dialogs.meta = true },
+                lang = { dialogs.lang = true },
                 settings = { showSettings = true },
                 fixImports = {
                     doc?.let { d -> val msg = fixImports(d, completer); scope.launch { snackbar.showSnackbar(msg) } }
                 },
-                snippets = { showSnippets = true },
+                snippets = { dialogs.snippets = true },
                 index = { showIndexDialog = true },
                 closeFile = { active?.let(::closeTab) },
                 projectRestored = {
@@ -1320,197 +1150,6 @@ fun IdeScreen(modId: String, openMain: Boolean, onBack: () -> Unit) {
                 pendingJump = Triple(rel, off, off + 1)
             },
         )
-    }
-
-    if (showRegistry && recipeMeta != null) {
-        val cfg = recipeMeta.config
-        val mainRel = remember(refresh) { findMainFile(root, cfg.packageName) }
-        val registered = remember(refresh, mainRel) {
-            if (mainRel == null) emptyList() else dev.modforge.generator.RegKind.values().flatMap { k ->
-                val f = File(root, dev.modforge.generator.RegistryWriter.path(mainRel, k))
-                dev.modforge.generator.RegistryWriter.registered(if (f.isFile) f.readText(Charsets.UTF_8) else null)
-            }
-        }
-        RegistryDialog(
-            mcVersion = cfg.mcVersion,
-            modId = cfg.modId,
-            loaderId = cfg.loaderId,
-            mainClassPath = mainRel,
-            registered = registered,
-            fileExists = { File(root, it).exists() },
-            onDismiss = { showRegistry = false },
-            onCreate = { draft, lang -> createRegistry(draft, lang) },
-        )
-    }
-
-    if (showPreset && recipeMeta != null) {
-        val cfg = recipeMeta.config
-        val mainRel = remember(refresh) { findMainFile(root, cfg.packageName) }
-        val regNames = remember(refresh, mainRel) {
-            if (mainRel == null) emptyList<String>() to emptyList<String>() else {
-                fun names(k: dev.modforge.generator.RegKind): List<String> {
-                    val f = File(root, dev.modforge.generator.RegistryWriter.path(mainRel, k))
-                    return dev.modforge.generator.RegistryWriter.registered(if (f.isFile) f.readText(Charsets.UTF_8) else null)
-                }
-                val blocks = names(dev.modforge.generator.RegKind.BLOCK)
-                (blocks + names(dev.modforge.generator.RegKind.ITEM)) to blocks
-            }
-        }
-        PresetDialog(
-            initial = presetStart,
-            mcVersion = cfg.mcVersion,
-            modId = cfg.modId,
-            loaderId = cfg.loaderId,
-            mainClassPath = mainRel,
-            registered = regNames.first,
-            blocks = regNames.second,
-            fileExists = { File(root, it).exists() },
-            onDismiss = { showPreset = false },
-            onCreate = { draft, lang -> createPreset(draft, lang) },
-        )
-    }
-
-    if (showMob && recipeMeta != null) {
-        val cfg = recipeMeta.config
-        MobDialog(
-            unsupported = dev.modforge.generator.MobWriter.unsupported(
-                dev.modforge.generator.RegContext(cfg.loaderId, cfg.mcVersion, cfg.mappingId, cfg.modId),
-            ),
-            onDismiss = { showMob = false },
-            onCreate = { draft, model, lang -> createMob(draft, model, lang) },
-        )
-    }
-
-    if (showMixin && recipeMeta != null) {
-        val cfg = recipeMeta.config
-        val b = built
-        MixinDialog(
-            modId = cfg.modId,
-            loaderId = cfg.loaderId,
-            mcVersion = cfg.mcVersion,
-            mappingId = cfg.mappingId,
-            basePackage = cfg.packageName,
-            index = b?.index,
-            indexReal = b != null && b.hasLoaderIndex && !b.index.isSample,
-            fileExists = { File(root, it).exists() },
-            readFile = { rel -> File(root, rel).let { if (it.isFile) it.readText(Charsets.UTF_8) else null } },
-            onDismiss = { showMixin = false },
-            onCreate = { d -> createMixin(d) },
-        )
-    }
-
-    if (showSnippets && recipeMeta != null && doc != null && doc.lang == dev.modforge.editor.Lang.JAVA) {
-        val cfg = recipeMeta.config
-        val sctx = remember(cfg) {
-            dev.modforge.generator.SnippetCtx(cfg.loaderId, cfg.mcVersion, cfg.mappingId, cfg.modId, cfg.packageName)
-        }
-        val all = remember(sctx, userSnippets) { dev.modforge.generator.SnippetLibrary.builtin(sctx) + userSnippets }
-        val cur = doc.tfv
-        val selectedText = if (cur.selection.collapsed) "" else cur.text.substring(
-            minOf(cur.selection.start, cur.selection.end).coerceIn(0, cur.text.length),
-            maxOf(cur.selection.start, cur.selection.end).coerceIn(0, cur.text.length),
-        )
-        SnippetDialog(
-            snippets = all,
-            ctx = sctx,
-            selection = selectedText,
-            onInsert = { sn ->
-                val now = doc.tfv
-                val e = dev.modforge.generator.SnippetLibrary.insert(
-                    now.text, now.selection.start, now.selection.end, sn, sctx,
-                ) { text, fqn -> completer.importEdit(text, fqn) }
-                doc.edit(
-                    androidx.compose.ui.text.input.TextFieldValue(e.text, androidx.compose.ui.text.TextRange(e.cursor)),
-                    newStep = true,
-                )
-                doc.suppressedText = e.text
-                doc.reveal(e.cursor)
-                showSnippets = false
-            },
-            onSaveUser = { title, body ->
-                val err = snippetStore.add(title, body)
-                if (err == null) userSnippets = snippetStore.load()
-                err
-            },
-            onDelete = { id -> snippetStore.delete(id); userSnippets = snippetStore.load() },
-            onDismiss = { showSnippets = false },
-        )
-    }
-
-    if (showTag && recipeMeta != null) {
-        val cfg = recipeMeta.config
-        val names = remember(refresh) {
-            val mainRel = findMainFile(root, cfg.packageName)
-            fun reg(k: dev.modforge.generator.RegKind): List<String> {
-                if (mainRel == null) return emptyList()
-                val f = File(root, dev.modforge.generator.RegistryWriter.path(mainRel, k))
-                return dev.modforge.generator.RegistryWriter.registered(if (f.isFile) f.readText(Charsets.UTF_8) else null)
-            }
-            val b = reg(dev.modforge.generator.RegKind.BLOCK)
-            b to (b + reg(dev.modforge.generator.RegKind.ITEM))
-        }
-        TagDialog(
-            mcVersion = cfg.mcVersion,
-            modId = cfg.modId,
-            blocks = names.first,
-            items = names.second,
-            readExisting = { rel -> File(root, rel).let { if (it.isFile) it.readText(Charsets.UTF_8) else null } },
-            onDismiss = { showTag = false },
-            onSave = { path, content -> createTag(path, content) },
-        )
-    }
-
-    if (showAdv && recipeMeta != null) {
-        val cfg = recipeMeta.config
-        val existingAdv = remember(refresh) {
-            File(root, "src/main/resources/data/${cfg.modId}/${dev.modforge.generator.AdvancementWriter.dir(cfg.mcVersion)}")
-                .listFiles { f -> f.isFile && f.name.endsWith(".json") }.orEmpty()
-                .map { it.name.removeSuffix(".json") }.sorted()
-        }
-        val langText = remember(refresh) {
-            val lang = File(root, "src/main/resources/assets/${cfg.modId}/lang/en_us.json")
-            if (lang.isFile) lang.readText(Charsets.UTF_8) else ""
-        }
-        AdvancementDialog(
-            mcVersion = cfg.mcVersion,
-            modId = cfg.modId,
-            existing = existingAdv,
-            modItems = remember(langText) { dev.modforge.generator.CommonItems.fromLang(langText, cfg.modId) },
-            modBlocks = remember(langText) { dev.modforge.generator.CommonItems.blocksFromLang(langText, cfg.modId) },
-            fileExists = { File(root, it).exists() },
-            onDismiss = { showAdv = false },
-            onCreate = { d, en, ru -> createAdvancement(d, en, ru) },
-        )
-    }
-
-    if (showMeta && recipeMeta != null) {
-        val cfg = recipeMeta.config
-        val parsed = remember(refresh) {
-            runCatching {
-                val f = File(root, dev.modforge.generator.MetaWriter.locate(cfg.loaderId) { File(root, it).isFile })
-                dev.modforge.generator.MetaWriter.read(cfg.loaderId, f.readText(Charsets.UTF_8))
-            }
-        }
-        val loaded = parsed.getOrNull()
-        if (loaded == null) {
-            LaunchedEffect(Unit) {
-                showMeta = false
-                snackbar.showSnackbar(parsed.exceptionOrNull()?.message ?: "Не удалось прочитать файл метаданных")
-            }
-        } else {
-            val iconBytes = remember(refresh) {
-                loaded.icon.takeIf { it.isNotBlank() && !it.contains("..") }
-                    ?.let { File(root, "src/main/resources/$it") }?.takeIf { it.isFile && it.length() < 1_000_000 }?.readBytes()
-            }
-            MetadataDialog(
-                loaderId = cfg.loaderId,
-                modId = cfg.modId,
-                initial = loaded,
-                currentIcon = iconBytes,
-                onDismiss = { showMeta = false },
-                onSave = { m, icon -> saveMetadata(m, icon) },
-            )
-        }
     }
 
     managerDir?.let { dir ->
@@ -1604,102 +1243,6 @@ fun IdeScreen(modId: String, openMain: Boolean, onBack: () -> Unit) {
         )
     }
 
-    if (showLang && recipeMeta != null) {
-        val cfg = recipeMeta.config
-        val assetsDir = File(root, "src/main/resources/assets/${cfg.modId}")
-        val fromModels = remember(refresh) {
-            fun names(dir: String) = File(assetsDir, dir).listFiles { f -> f.isFile && f.name.endsWith(".json") }
-                ?.map { it.name.removeSuffix(".json") }.orEmpty().sorted()
-            names("models/block") to names("models/item")
-        }
-        LangDialog(
-            modId = cfg.modId,
-            blockNames = fromModels.first,
-            itemNames = fromModels.second,
-            onDismiss = { showLang = false },
-            onCreate = { req ->
-                val langError = writeLang(req)
-                if (langError == null) { showLang = false; refresh++ }
-                langError
-            },
-        )
-    }
-
-    if (showImport && recipeMeta != null) {
-        val cfg = recipeMeta.config
-        ImportDialog(
-            mcVersion = cfg.mcVersion,
-            modId = cfg.modId,
-            fileExists = { File(root, it).exists() },
-            onDismiss = { showImport = false },
-            onCreate = { files, lang ->
-                val langError = writeLang(lang)
-                if (langError != null) langError else try {
-                    files.forEach { pf ->
-                        val f = File(root, pf.path)
-                        f.parentFile?.mkdirs()
-                        f.writeBytes(pf.bytes)
-                    }
-                    showImport = false
-                    refresh++
-                    files.firstOrNull { it.path.endsWith(".json") }?.let { open(it.path) }
-                    null
-                } catch (e: Exception) {
-                    "Не удалось сохранить: ${e.message ?: e.javaClass.simpleName}"
-                }
-            },
-        )
-    }
-
-    if (showTexture && recipeMeta != null) {
-        val cfg = recipeMeta.config
-        val assetsRel = "src/main/resources/assets/${cfg.modId}"
-        val existing = remember(refresh) {
-            listOf("block", "item").flatMap { d ->
-                File(root, "$assetsRel/textures/$d").listFiles()
-                    ?.filter { it.isFile && it.extension == "png" }
-                    ?.sortedBy { it.name }
-                    ?.map { "$assetsRel/textures/$d/${it.name}" }
-                    ?: emptyList()
-            }.filter { dev.modforge.editor.TexturePaths.parse(it) != null }
-        }
-
-        val missing = remember(refresh) {
-            val refs = sortedSetOf<String>()
-            listOf("block", "item").forEach { d ->
-                File(root, "$assetsRel/models/$d").listFiles()
-                    ?.filter { it.isFile && it.extension == "json" }
-                    ?.forEach { f ->
-                        try {
-                            refs.addAll(dev.modforge.generator.ModelImport.textureRefs(f.readText(Charsets.UTF_8), cfg.modId))
-                        } catch (e: Exception) {
-                        }
-                    }
-            }
-            refs.filter { !File(root, it).exists() && dev.modforge.editor.TexturePaths.parse(it) != null }
-        }
-        TextureEditorDialog(
-            modId = cfg.modId,
-            existing = existing,
-            missing = missing,
-            initialPath = texturePath,
-            readFile = { rel -> try { File(root, rel).readBytes() } catch (e: Exception) { null } },
-            fileExists = { File(root, it).exists() },
-            onDismiss = { showTexture = false; texturePath = null },
-            onSave = { rel, png ->
-                try {
-                    val f = File(root, rel)
-                    f.parentFile?.mkdirs()
-                    f.writeBytes(png)
-                    refresh++
-                    null
-                } catch (e: Exception) {
-                    "Не удалось сохранить: ${e.message ?: e.javaClass.simpleName}"
-                }
-            },
-        )
-    }
-
     val newFileOpen = showNew || newFileIn != null
     LaunchedEffect(newFileOpen) { if (newFileOpen) saveAll() }
     if (newFileOpen) {
@@ -1719,370 +1262,4 @@ fun IdeScreen(modId: String, openMain: Boolean, onBack: () -> Unit) {
             },
         )
     }
-}
-
-private fun hintLabel(b: BuiltIndex?, key: String): String = when {
-    b == null -> "Индексация…"
-    !b.hasLoaderIndex -> "Java + проект"
-    b.index.isSample -> "Тестовый индекс"
-    else -> key
-}
-
-@Composable
-private fun TabStrip(
-    tabs: List<String>,
-    active: String?,
-    dirty: (String) -> Boolean,
-    onSelect: (String) -> Unit,
-    onClose: (String) -> Unit,
-) {
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        items(tabs, key = { it }) { rel ->
-            val name = rel.substringAfterLast('/')
-            val sel = rel == active
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = animateColorAsState(
-                    if (sel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh, label = "tab",
-                ).value,
-                contentColor = if (sel) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.animateItem().pressScale().animateContentSize().clip(RoundedCornerShape(50)).clickable { onSelect(rel) },
-            ) {
-                Row(Modifier.padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        badgeLetter(name), fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black,
-                        fontSize = 11.sp, color = MaterialTheme.colorScheme.tertiary,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        name + if (dirty(rel)) " •" else "",
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
-                    )
-                    IconButton(onClick = { onClose(rel) }, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Rounded.Close, "Закрыть", Modifier.size(16.dp))
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Breadcrumbs(rel: String, hint: String, onHint: () -> Unit) {
-    val parts = rel.split('/')
-    val shown = if (parts.size > 5) listOf("…") + parts.takeLast(4) else parts
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-            shown.forEachIndexed { i, p ->
-                if (i > 0) Icon(
-                    Icons.Rounded.ChevronRight, null, Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    p, maxLines = 1,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (i == shown.lastIndex) FontWeight.Bold else FontWeight.Normal,
-                    color = if (i == shown.lastIndex) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        Spacer(Modifier.width(8.dp))
-        Surface(
-            shape = RoundedCornerShape(50),
-            color = MaterialTheme.colorScheme.tertiaryContainer,
-            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-            modifier = Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onHint),
-        ) {
-            Text(
-                hint, style = MaterialTheme.typography.labelSmall, maxLines = 1,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun IndexBanner(text: String, onDownload: () -> Unit, onDismiss: () -> Unit) {
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-    ) {
-        Row(Modifier.padding(start = 16.dp, top = 4.dp, bottom = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-            FilledTonalButton(onClick = onDownload) { Text("Скачать") }
-            IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, "Скрыть") }
-        }
-    }
-}
-
-@Composable
-private fun EmptyState(modifier: Modifier, onOpenFile: () -> Unit, onNewFile: () -> Unit, onMain: () -> Unit) {
-    Column(modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.size(72.dp).pulse()) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Description, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-        Text("Файл не открыт", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Text(
-            "Выберите файл в дереве проекта",
-            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(24.dp))
-        EmptyAction(Icons.Rounded.FolderOpen, "Открыть файл", onOpenFile)
-        EmptyAction(Icons.Rounded.Code, "Главный класс мода", onMain)
-        EmptyAction(Icons.AutoMirrored.Rounded.NoteAdd, "Новый файл", onNewFile)
-    }
-}
-
-@Composable
-private fun EmptyAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().appear().pressScale().clip(MaterialTheme.shapes.large).clickable(onClick = onClick).padding(horizontal = 24.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.width(16.dp))
-        Text(label, style = MaterialTheme.typography.bodyLarge)
-    }
-}
-
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-@Composable
-private fun ProjectDrawer(
-    root: File,
-    refreshKey: Int,
-    expanded: List<String>,
-    activeRel: String?,
-    onToggleDir: (String) -> Unit,
-    onOpen: (String) -> Unit,
-    onNewFile: () -> Unit,
-    onTextSearch: () -> Unit,
-    tree: TreeActions,
-    selection: dev.modforge.editor.TreeSelection,
-    selectionActions: SelectionActions,
-    onManager: () -> Unit,
-) {
-    var menuRel by remember { mutableStateOf<String?>(null) }
-    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-    var searching by remember { mutableStateOf(false) }
-    var query by remember { mutableStateOf("") }
-
-    Column(Modifier.fillMaxSize()) {
-        if (selection.active) TreeSelectionBar(selection.count, selectionActions)
-        else Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            if (!searching) FilledTonalIconButton(onClick = {}) { Icon(Icons.Rounded.Description, "Файлы") }
-            else IconButton(onClick = { searching = false }) { Icon(Icons.Rounded.Description, "Файлы") }
-            if (searching) FilledTonalIconButton(onClick = {}) { Icon(Icons.Rounded.Search, "Поиск") }
-            else IconButton(onClick = { searching = true }) { Icon(Icons.Rounded.Search, "Поиск файла по имени") }
-            IconButton(onClick = onTextSearch) { Icon(Icons.Rounded.FindInPage, "Поиск по тексту в проекте") }
-            IconButton(onClick = onManager) { Icon(Icons.Rounded.FolderOpen, "Файловый менеджер") }
-            Spacer(Modifier.weight(1f))
-            IconButton(onClick = onNewFile) { Icon(Icons.Rounded.Add, "Новый файл") }
-        }
-        HorizontalDivider()
-
-        if (searching && !selection.active) {
-            OutlinedTextField(
-                value = query, onValueChange = { query = it },
-                label = { Text("Имя файла") }, singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(12.dp),
-            )
-            val all = remember(refreshKey, searching) { allFiles(root) }
-            val found = remember(query, all) {
-                if (query.isBlank()) emptyList() else all.filter { it.rel.contains(query.trim(), ignoreCase = true) }.take(100)
-            }
-            LazyColumn(Modifier.fillMaxSize()) {
-                items(found, key = { it.rel }) { n ->
-                    Column(
-                        Modifier.fillMaxWidth().clickable { onOpen(n.rel) }.padding(horizontal = 16.dp, vertical = 8.dp),
-                    ) {
-                        Text(n.name, fontFamily = FontFamily.Monospace, maxLines = 1)
-                        Text(
-                            n.rel.substringBeforeLast('/', ""),
-                            style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        } else {
-            val hidden = shownHidden()
-            val nodes = remember(refreshKey, expanded, root, hidden) { flatten(root, expanded.toSet(), hidden) }
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp)) {
-                items(nodes, key = { it.rel }) { n ->
-                    val editable = n.isDir || isEditable(n.file)
-                    val sel = n.rel == activeRel
-                    val open = n.rel in expanded
-                    val selecting = selection.active
-                    val covered = selecting && selection.covered(n.rel)
-                    val checked = covered || n.rel in selection.paths
-                    Row(
-                        Modifier
-                            .animateItem(
-                                fadeInSpec = tween(FOLDER_ANIM_MS),
-                                fadeOutSpec = tween(FOLDER_ANIM_MS / 2),
-                                placementSpec = tween(FOLDER_ANIM_MS, easing = FastOutSlowInEasing),
-                            )
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 1.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(
-                                when {
-                                    checked -> MaterialTheme.colorScheme.secondaryContainer
-                                    sel -> MaterialTheme.colorScheme.primaryContainer
-                                    menuRel == n.rel -> MaterialTheme.colorScheme.surfaceVariant
-                                    else -> androidx.compose.ui.graphics.Color.Transparent
-                                },
-                            )
-                            .combinedClickable(
-                                onClick = {
-                                    if (selecting) selection.toggle(n.rel)
-                                    else if (editable) { if (n.isDir) onToggleDir(n.rel) else onOpen(n.rel) }
-                                },
-                                onLongClick = {
-                                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                                    if (selecting) selection.toggle(n.rel) else menuRel = n.rel
-                                },
-                            )
-                            .semantics { if (selecting) selected = checked }
-                            .padding(start = 8.dp, end = 12.dp, top = 9.dp, bottom = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (selecting && dev.modforge.editor.FileOps.isService(n.rel)) Spacer(Modifier.width(28.dp))
-                        else if (selecting) {
-
-                            Icon(
-                                if (checked) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked, null,
-                                Modifier.size(20.dp),
-                                tint = when {
-                                    covered -> MaterialTheme.colorScheme.outline
-                                    checked -> MaterialTheme.colorScheme.primary
-                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                            )
-                            Spacer(Modifier.width(8.dp))
-                        }
-                        Spacer(Modifier.width((n.depth * 16).dp))
-                        if (n.isDir) {
-                            FolderChevron(
-                                open,
-
-                                (if (selecting) Modifier.clip(RoundedCornerShape(50)).clickable { onToggleDir(n.rel) } else Modifier)
-                                    .size(if (selecting) 28.dp else 18.dp),
-                                description = if (selecting) (if (open) "Свернуть" else "Развернуть") else null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            FolderIcon(n.rel, Modifier.size(20.dp), open = open)
-                        } else {
-                            Spacer(Modifier.width(22.dp))
-                            Surface(shape = MaterialTheme.shapes.extraSmall, color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.size(22.dp)) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(
-                                        badgeLetter(n.name), fontSize = 10.sp, fontWeight = FontWeight.Black,
-                                        fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                    )
-                                }
-                            }
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            n.name, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            fontFamily = if (n.isDir) FontFamily.Default else FontFamily.Monospace,
-                            color = when {
-                                checked -> MaterialTheme.colorScheme.onSecondaryContainer
-                                sel -> MaterialTheme.colorScheme.onPrimaryContainer
-                                dev.modforge.editor.FileOps.isService(n.rel) -> MaterialTheme.colorScheme.onSurfaceVariant
-                                editable -> MaterialTheme.colorScheme.onSurface
-                                else -> MaterialTheme.colorScheme.outline
-                            },
-                        )
-                        if (menuRel == n.rel) TreeMenu(n.rel, n.isDir, tree) { menuRel = null }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun NewFileDialog(
-    root: File,
-    suggestedDir: String,
-    packageName: String?,
-    onDismiss: () -> Unit,
-    onCreated: (String) -> Unit,
-) {
-    var path by remember { mutableStateOf(suggestedDir) }
-    var error by remember { mutableStateOf<String?>(null) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Новый файл") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = path, onValueChange = { path = it; error = null },
-                    label = { Text("Путь от корня проекта") },
-                    singleLine = true, isError = error != null,
-                    supportingText = { Text(error ?: "Например: …/item/ModItems.java") },
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                val rel = path.trim().trimStart('/')
-                val err = validateNewPath(root, rel)
-                if (err != null) { error = err; return@TextButton }
-                val f = File(root, rel)
-                try {
-                    f.parentFile?.mkdirs()
-                    f.writeText(initialContent(rel, packageName), Charsets.UTF_8)
-                    onCreated(rel)
-                } catch (e: Exception) {
-                    error = "Не удалось создать: ${e.message ?: e.javaClass.simpleName}"
-                }
-            }) { Text("Создать") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
-    )
-}
-
-private fun validateNewPath(root: File, rel: String): String? {
-    if (rel.isEmpty() || rel.endsWith("/")) return "Укажите имя файла"
-    if (rel.split('/').any { it == ".." || it == "." || it.isEmpty() }) return "Недопустимый путь"
-    if (rel.any { it == '\\' || it == ':' || it == '*' || it == '?' || it == '"' || it == '<' || it == '>' || it == '|' })
-        return "В имени есть недопустимые символы"
-    val f = File(root, rel)
-    val canonRoot = root.canonicalPath
-    if (!f.canonicalPath.startsWith(canonRoot + File.separator)) return "Путь выходит за пределы проекта"
-    if (f.exists()) return "Такой файл уже есть"
-    if (!rel.substringAfterLast('/').contains('.')) return "Нужно расширение, например .java"
-    return null
-}
-
-private fun initialContent(rel: String, packageName: String?): String {
-    if (!rel.endsWith(".java")) return ""
-    val name = rel.substringAfterLast('/').removeSuffix(".java")
-    val pkg = if (rel.startsWith("src/main/java/")) {
-        rel.removePrefix("src/main/java/").substringBeforeLast('/', "").replace('/', '.')
-    } else packageName.orEmpty()
-    val head = if (pkg.isNotEmpty()) "package $pkg;\n\n" else ""
-    return head + "public class $name {\n    \n}\n"
 }

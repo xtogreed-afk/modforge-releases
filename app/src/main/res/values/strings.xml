@@ -1,3 +1,15 @@
 <resources>
     <string name="app_name">ModForge</string>
+    <string name="update_title">Доступна версия %1$s</string>
+    <string name="update_downloading">Скачиваю: %1$d%%</string>
+    <string name="update_now">Обновить</string>
+    <string name="update_later">Позже</string>
+    <string name="update_latest">Установлена последняя версия</string>
+    <string name="update_check_failed">Не удалось проверить обновления</string>
+    <string name="update_allow_install">Разрешите установку из ModForge и нажмите «Обновить» ещё раз</string>
+    <string name="update_failed">Не удалось обновить: %1$s</string>
+    <string name="update_install_failed">Не установилось: %1$s</string>
+    <string name="update_channel">Обновления ModForge</string>
+    <string name="update_notify_title">Вышло обновление ModForge</string>
+    <string name="update_notify_text">Версия %1$s</string>
 </resources>

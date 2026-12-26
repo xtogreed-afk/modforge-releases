@@ -93,9 +93,6 @@ class BarState(
 
 class BarActions(
     val findInFile: () -> Unit, val projectSearch: () -> Unit, val files: () -> Unit,
-    val recipe: () -> Unit, val loot: () -> Unit, val model: () -> Unit, val importAsset: () -> Unit,
-    val texture: () -> Unit, val registry: () -> Unit, val preset: () -> Unit, val mob: () -> Unit, val mixin: () -> Unit,
-    val tag: () -> Unit, val adv: () -> Unit,
     val build: () -> Unit,
     val newFile: () -> Unit, val meta: () -> Unit, val lang: () -> Unit, val fixImports: () -> Unit,
     val snippets: () -> Unit, val index: () -> Unit, val closeFile: () -> Unit,
@@ -330,20 +327,8 @@ fun IdeBottomSheet(tab: BarTab, st: BarState, a: BarActions, onDismiss: () -> Un
                     SheetRow(Icons.Rounded.Search, "Поиск по проекту", onClick = go(a.projectSearch))
                     SheetRow(Icons.Rounded.FolderOpen, "Файлы проекта", onClick = go(a.files))
                 }
-                BarTab.Create -> {
-                    val on = st.hasMeta
-                    SheetRow(Icons.Rounded.Description, "Рецепт", enabled = on, onClick = go(a.recipe))
-                    SheetRow(Icons.Rounded.Inventory2, "Лут-таблица блока", enabled = on, onClick = go(a.loot))
-                    SheetRow(Icons.Rounded.ViewInAr, "Модель блока или предмета", enabled = on, onClick = go(a.model))
-                    SheetRow(Icons.Rounded.FolderOpen, "Импорт модели или текстуры", enabled = on, onClick = go(a.importAsset))
-                    SheetRow(Icons.Rounded.Brush, "Редактор текстур", enabled = on, onClick = go(a.texture))
-                    SheetRow(Icons.Rounded.Add, "Регистрация блока или предмета", enabled = on, onClick = go(a.registry))
-                    SheetRow(Icons.Rounded.Star, "Готовые заготовки", enabled = on, onClick = go(a.preset))
-                    SheetRow(Icons.Rounded.Star, "Конструктор мобов", enabled = on, onClick = go(a.mob))
-                    SheetRow(Icons.Rounded.Extension, "Шаблоны Mixin", enabled = on, onClick = go(a.mixin))
-                    SheetRow(Icons.Rounded.Tag, "Теги", enabled = on, onClick = go(a.tag))
-                    SheetRow(Icons.Rounded.EmojiEvents, "Достижения", enabled = on, onClick = go(a.adv))
-                }
+
+                BarTab.Create -> Text("Проект ещё загружается", Modifier.padding(horizontal = 24.dp, vertical = 12.dp))
                 BarTab.Source -> {
                     val ui = BuildController.ui
                     val phase = if (BuildController.modId == st.modId) ui.phase else BuildPhase.Form

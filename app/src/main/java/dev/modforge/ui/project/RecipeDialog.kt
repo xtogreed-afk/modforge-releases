@@ -1,5 +1,7 @@
 package dev.modforge.ui.project
 
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -91,11 +93,7 @@ fun RecipeDialog(
     }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
-        ) {
+        ToolSurface(onDismiss) {
             Column(
                 Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -120,6 +118,12 @@ fun RecipeDialog(
                     if (kind.slots > 1) "Ингредиенты: нажмите ячейку" else "Ингредиент",
                     style = MaterialTheme.typography.labelLarge,
                 )
+
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                 if (kind.usesGrid) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         for (r in 0..2) {
@@ -142,6 +146,15 @@ fun RecipeDialog(
                     }
                 } else {
                     Cell(cells[0], true) { }
+                }
+                    androidx.compose.material3.Icon(
+                        androidx.compose.material.icons.Icons.AutoMirrored.Rounded.ArrowForward, "получается",
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Cell(result, false) { }
+                        Text(if (kind.cooking) "×1" else "×${countText.ifBlank { "0" }}", style = MaterialTheme.typography.labelLarge)
+                    }
                 }
 
                 OutlinedTextField(

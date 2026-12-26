@@ -1,5 +1,7 @@
 package dev.modforge.ui.project
 
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
@@ -15,6 +17,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -312,6 +316,7 @@ fun EditorPane(
     completer: Completer?,
     snackbar: SnackbarHostState,
     find: FindState,
+    onSave: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val lang = doc.lang
@@ -321,6 +326,8 @@ fun EditorPane(
     val tfv = doc.tfv
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
+
+    val imeOpen = WindowInsets.ime.getBottom(density) > 0
 
     val completion: Completion? = remember(tfv.text, tfv.selection, doc.suppressedText, completer, settings.completion) {
         if (!doc.readOnly && settings.completion && lang == Lang.JAVA && completer != null && doc.loaded && tfv.selection.collapsed && tfv.text != doc.suppressedText)
@@ -386,7 +393,7 @@ fun EditorPane(
         val lineH = rect.bottom - rect.top
         val y = rect.top + with(density) { 8.dp.toPx() }
         val vh = viewport.height.toFloat()
-        if (vh > 0f && (y < vScroll.value + lineH || y + 2 * lineH > vScroll.value + vh)) {
+        if (vh > 0f && (y < vScroll.value + lineH || y + 2 * lineH > vScroll.value + vh - with(density) { 88.dp.toPx() })) {
             vScroll.animateScrollTo((y - vh / 3f).toInt().coerceAtLeast(0))
         }
         val vw = viewport.width - with(density) { 44.dp.toPx() }
@@ -537,6 +544,10 @@ fun EditorPane(
                     }
                 }
             }
+            if (!imeOpen && doc.loaded && !doc.readOnly) EditorToolbar(
+                doc = doc, onSave = onSave, onFind = { find.show(doc, withReplace = true) },
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
+            )
         }
         if (problems.isNotEmpty() && doc.loaded) {
             ProblemBar(doc, problems)
@@ -550,11 +561,15 @@ fun EditorPane(
                 "Служебный файл: только просмотр",
                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            ) else if (symbols.isNotEmpty()) LazyRow(
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                items(symbols) { key -> KeyChip(key.label) { insertSymbol(key.insert, key.cursorBack) } }
+            ) else if (imeOpen || symbols.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+                if (imeOpen && doc.loaded) HistoryButtons(doc, onSave)
+                LazyRow(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    items(symbols) { key -> KeyChip(key.label) { insertSymbol(key.insert, key.cursorBack) } }
+                }
             }
         }
     }
@@ -660,10 +675,14 @@ private fun SuggestionRow(list: List<Suggestion>, onPick: (Suggestion) -> Unit) 
 
 @Composable
 private fun KeyChip(label: String, onClick: () -> Unit) {
+    val haptic = LocalHapticFeedback.current
     Surface(
         shape = RoundedCornerShape(10.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = Modifier.clickable {
+            haptic.performHapticFeedback(HapticFeedbackType.KeyboardTap)
+            onClick()
+        },
     ) {
         Text(
             label, fontFamily = FontFamily.Monospace, fontSize = 15.sp,

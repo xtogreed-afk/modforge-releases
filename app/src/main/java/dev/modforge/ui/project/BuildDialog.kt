@@ -16,12 +16,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.Publish
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,6 +41,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import dev.modforge.build.BuildController
+import dev.modforge.build.LatestJar
+import dev.modforge.build.ModPublisher
 import dev.modforge.editor.BuildErrorLinks
 import dev.modforge.editor.FileProblems
 import dev.modforge.editor.ProjectLint
@@ -79,6 +83,7 @@ fun BuildDialog(
     val gameTest = rememberGameTest(modId, loaderId, mcVersion)
     var saveMessage by remember { mutableStateOf<String?>(null) }
     var pendingJar by remember { mutableStateOf<File?>(null) }
+    var publishJar by remember { mutableStateOf<File?>(null) }
     val running = ui.phase == BuildPhase.Running
     val mine = BuildController.modId == modId
     val showProgress = ui.phase != BuildPhase.Form && mine
@@ -154,11 +159,10 @@ fun BuildDialog(
         }
     }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = !running),
-    ) {
-        Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+    val lastJar = remember(ui.phase, outDir) { LatestJar.local(outDir) }
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        ToolSurface(onDismiss) {
             if (showProgress) {
                 BuildProgressView(
                     ui = ui,
@@ -170,6 +174,8 @@ fun BuildDialog(
                     },
                     saveMessage = saveMessage,
                     onSaveAs = { saveJar(it) },
+                    onPublish = { ModPublisher.clear(); publishJar = it },
+                    onShare = { shareJar(ctx, it) },
                     onBack = {
 
                         login = settings.login
@@ -186,7 +192,7 @@ fun BuildDialog(
                     },
                 )
             } else Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Сборка на GitHub", style = MaterialTheme.typography.titleLarge)
+                Text("Сборка на GitHub", style = MaterialTheme.typography.headlineMedium)
                 Text(
                     "Проект уходит одним коммитом в ваш репозиторий (если его нет, приложение создаст приватный), " +
                         "GitHub Actions собирает мод, приложение скачивает jar. " +
@@ -213,11 +219,27 @@ fun BuildDialog(
                     Text(problem, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text("Закрыть") }
-                    TextButton(enabled = problem == null && !checking, onClick = ::check) { Text(if (checking) "Проверка…" else "Собрать") }
+                    BuildSplitButton(
+                        main = SplitAction(
+                            if (checking) "Проверка…" else "Собрать", Icons.Rounded.Build,
+                            enabled = problem == null && !checking, run = ::check,
+                        ),
+                        more = listOf(
+                            SplitAction("Отправить последний jar", Icons.Rounded.Share, lastJar != null) {
+                                lastJar?.let { shareJar(ctx, it) }
+                            },
+                            SplitAction("Опубликовать последний jar", Icons.Rounded.Publish, lastJar != null) {
+                                ModPublisher.clear(); publishJar = lastJar
+                            },
+                        ),
+                    )
                 }
             }
         }
+    }
+
+    publishJar?.let { jar ->
+        PublishDialog(jar, modId, loaderId, mcVersion, projectDir, onDismiss = { publishJar = null })
     }
 
     lintResult?.let { found ->

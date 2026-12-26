@@ -1,5 +1,7 @@
 package dev.modforge.notify
 
+import dev.modforge.R
+import androidx.compose.ui.res.stringResource
 import android.content.Context
 import android.os.Handler
 import android.widget.Toast
@@ -38,23 +40,31 @@ object AppUpdate {
 
     var progress by mutableStateOf<Float?>(null)
 
+    private fun latest(app: Context): Info? {
+        val current = app.packageManager.getPackageInfo(app.packageName, 0).versionName.orEmpty()
+        val release = Json.parseToJsonElement(Http.get(LATEST)).jsonObject
+        val version = release.getValue("tag_name").jsonPrimitive.content.removePrefix("v")
+        if (!isNewer(version, current)) return null
+        val url = release.getValue("assets").jsonArray
+            .map { it.jsonObject.getValue("browser_download_url").jsonPrimitive.content }
+            .first { it.endsWith(".apk") }
+        return Info(version, release["body"]?.jsonPrimitive?.contentOrNull.orEmpty(), url)
+    }
+
     fun check(context: Context, report: Boolean = false) {
         val app = context.applicationContext
         fun say(text: String) {
             if (report) Handler(app.mainLooper).post { Toast.makeText(app, text, Toast.LENGTH_SHORT).show() }
         }
         thread {
-            runCatching {
-                val current = app.packageManager.getPackageInfo(app.packageName, 0).versionName ?: return@thread
-                val release = Json.parseToJsonElement(Http.get(LATEST)).jsonObject
-                val version = release.getValue("tag_name").jsonPrimitive.content.removePrefix("v")
-                if (!isNewer(version, current)) return@thread say("Установлена последняя версия")
-                val url = release.getValue("assets").jsonArray
-                    .map { it.jsonObject.getValue("browser_download_url").jsonPrimitive.content }
-                    .firstOrNull { it.endsWith(".apk") } ?: return@thread
-                pending = Info(version, release["body"]?.jsonPrimitive?.contentOrNull.orEmpty(), url)
-            }.onFailure { say("Не удалось проверить обновления") }
+            runCatching { latest(app) }
+                .onSuccess { if (it != null) pending = it else say(app.getString(R.string.update_latest)) }
+                .onFailure { say(app.getString(R.string.update_check_failed)) }
         }
+    }
+
+    fun checkInBackground(context: Context) {
+        runCatching { latest(context)?.let { Notifications.appUpdate(context, it.version) } }
     }
 
     fun isNewer(a: String, b: String): Boolean {
@@ -75,21 +85,21 @@ fun UpdateDialog() {
     val progress = AppUpdate.progress
     AlertDialog(
         onDismissRequest = { if (AppUpdate.progress == null) AppUpdate.pending = null },
-        title = { Text("Доступна версия ${info.version}") },
+        title = { Text(stringResource(R.string.update_title, info.version)) },
         text = {
             Column {
                 Text(info.notes, Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()))
                 if (progress != null) {
                     LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp))
-                    Text("Скачиваю: ${(progress * 100).toInt()}%", Modifier.padding(top = 8.dp))
+                    Text(stringResource(R.string.update_downloading, (progress * 100).toInt()), Modifier.padding(top = 8.dp))
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = { ApkInstaller.start(context, info.url) }, enabled = progress == null) { Text("Обновить") }
+            TextButton(onClick = { ApkInstaller.start(context, info.url) }, enabled = progress == null) { Text(stringResource(R.string.update_now)) }
         },
         dismissButton = {
-            TextButton(onClick = { AppUpdate.pending = null }, enabled = progress == null) { Text("Позже") }
+            TextButton(onClick = { AppUpdate.pending = null }, enabled = progress == null) { Text(stringResource(R.string.update_later)) }
         },
     )
 }
