@@ -101,6 +101,7 @@ def clean(path, text):
     text = re.sub('(?m)[ \\t]+$', '', text)
     return re.sub('\\n{3,}', '\n\n', text)
 STUB = {'app/src/main/java/dev/modforge/owner/OwnerTestPush.kt': 'package dev.modforge.owner\n\nimport android.content.Context\nimport androidx.compose.runtime.Composable\n\n@Composable\nfun OwnerTestPush() {}\n\nfun pushRelease(context: Context, version: String) = false\n'}
+STUB['app/src/main/java/dev/modforge/owner/OwnerStats.kt'] = 'package dev.modforge.owner\n\nimport androidx.compose.runtime.Composable\n\n@Composable\nfun OwnerStats() {}\n'
 
 def export(out):
     for item in INCLUDE:

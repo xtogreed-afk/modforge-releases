@@ -41,10 +41,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import dev.modforge.ErrorLog
-import dev.modforge.Stats
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Switch
-import androidx.compose.ui.semantics.Role
 import dev.modforge.editor.Backup
 import dev.modforge.editor.Trash
 import java.io.File
@@ -256,23 +252,18 @@ fun AboutService() {
             Text(tr("О телефоне", "This phone"), style = MaterialTheme.typography.titleSmall)
             phone.forEach { (label, value) -> Text("$label: $value", style = MaterialTheme.typography.bodySmall) }
 
-            var stats by remember { mutableStateOf(Stats.enabled(context)) }
-            Row(
-                Modifier.fillMaxWidth()
-                    .toggleable(stats, role = Role.Switch) { stats = it; Stats.setEnabled(context.applicationContext, it) }
-                    .padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(tr("Анонимная статистика", "Anonymous statistics"), Modifier.weight(1f))
-                Switch(stats, onCheckedChange = null)
-            }
+            Text(
+                tr("ModForge собирает анонимную статистику использования.", "ModForge collects anonymous usage statistics."),
+                style = MaterialTheme.typography.bodySmall,
+            )
+            dev.modforge.owner.OwnerStats()
 
             Text(tr("Что нового", "What's new"), style = MaterialTheme.typography.titleSmall)
             listOf(
                 tr("Долгое нажатие на проект: выбор, экспорт и удаление.", "Long-press a project to select, export or delete."),
                 tr("Обучение от создания проекта до сборки.", "A tutorial from creating a project to building it."),
                 tr("Выбор языка и вход через GitHub при первом запуске.", "Language choice and GitHub sign-in on first launch."),
-                tr("Анонимная статистика, её можно выключить.", "Anonymous statistics, which you can turn off."),
+                tr("Анонимная статистика использования.", "Anonymous usage statistics."),
             ).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
             TextButton(onClick = { show = true }, enabled = log.isNotEmpty()) {
                 Text(if (log.isEmpty()) tr("Падений не записано", "No crashes recorded") else tr("Журнал ошибок", "Error log"))

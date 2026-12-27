@@ -13,9 +13,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Switch
-import dev.modforge.Stats
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -55,8 +52,6 @@ fun WelcomeScreen(onDone: () -> Unit) {
     val build = remember { BuildSettings(context.applicationContext) }
     var languageChosen by remember { mutableStateOf(prefs.getBoolean("language_chosen", false)) }
 
-    var sendStats by remember { mutableStateOf(true) }
-
     fun finish() {
         prefs.edit().putBoolean("done", true).apply()
         onDone()
@@ -65,7 +60,6 @@ fun WelcomeScreen(onDone: () -> Unit) {
     fun next() {
         prefs.edit().putBoolean("language_chosen", true).commit()
         settings.language = settings.language
-        Stats.setEnabled(context.applicationContext, sendStats)
         val device = android.content.res.Resources.getSystem().configuration.locales[0].language
         when {
             L10n.resolve(settings.language.name, device) != L10n.en -> restartApp(context)
@@ -98,19 +92,10 @@ fun WelcomeScreen(onDone: () -> Unit) {
                             }
                         }
                     }
-                    Row(
-                        Modifier.fillMaxWidth().toggleable(sendStats, role = Role.Switch) { sendStats = it },
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            tr("Отправлять анонимную статистику", "Send anonymous statistics") + "\n" +
-                                tr("Без кода, названий проектов и логинов.", "No code, project names or logins."),
-                            Modifier.weight(1f),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        Switch(sendStats, onCheckedChange = null)
-                    }
+                    Text(
+                        tr("ModForge собирает анонимную статистику: без кода, названий проектов и логинов.", "ModForge collects anonymous statistics: no code, project names or logins."),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                     Button(onClick = ::next, modifier = Modifier.fillMaxWidth()) { Text(tr("Продолжить", "Continue")) }
                 } else {
                     Text(tr("Вход через GitHub", "Sign in with GitHub"), style = MaterialTheme.typography.headlineSmall)

@@ -20,6 +20,7 @@ class ModForgeApp : Application() {
         )
         val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull()
         ErrorLog.install(filesDir, "ModForge $version · Android ${android.os.Build.VERSION.RELEASE}")
+        Stats.start(this)
         val loaders = listOf("fabric", "forge", "neoforge")
         runCatching { VersionCheckJob.sync(this, loaders) }
         Push.sync(this, loaders)
