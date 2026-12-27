@@ -12,12 +12,16 @@ class SupportStore(
     val code: String
         get() {
             migrate()
-            return prefs.getString("code", null)?.takeIf(SupportPay::isCode) ?: SupportPay.newCode().also { saveCode(it) }
+            val current = prefs.getString("code", null)
+            if (current != null && SupportPay.isPayCode(current)) return current
+            val fresh = SupportPay.newCode()
+            val e = prefs.edit().putString("code", fresh)
+            if (current != null && SupportPay.isCode(current)) e.putStringSet("old_codes", oldCodes + current)
+            e.apply()
+            return fresh
         }
 
     private val oldCodes: Set<String> get() = prefs.getStringSet("old_codes", null)?.toSet().orEmpty()
-
-    private fun saveCode(code: String) { prefs.edit().putString("code", code).apply() }
 
     private fun migrate() {
         if (prefs.getBoolean("migrated", false)) return
@@ -38,7 +42,9 @@ class SupportStore(
         if (!v.startsWith("MF-")) v = "MF-$v"
         if (!SupportPay.isCode(v)) return false
         val previous = code
-        if (v != previous) {
+        if (!SupportPay.isPayCode(v)) {
+            prefs.edit().putStringSet("old_codes", oldCodes + v).apply()
+        } else if (v != previous) {
             prefs.edit().putStringSet("old_codes", oldCodes + previous).putString("code", v).apply()
         }
         return true
@@ -62,9 +68,14 @@ class SupportStore(
         return maxOf(real, seen)
     }
 
-    fun activeUntilSec(): Long? {
+    private fun keyUntilSec(): Long? {
         val k = key.ifBlank { return null }
         return (check(k) as? SupportKey.Result.Ok)?.expiresAtSec
+    }
+
+    fun activeUntilSec(): Long? {
+        val chain = prefs.getLong("chain_until", 0L).takeIf { it > nowSec() }
+        return listOfNotNull(keyUntilSec(), chain).maxOrNull()
     }
 
     val isActive: Boolean get() = activeUntilSec() != null
@@ -78,13 +89,19 @@ class SupportStore(
         return r
     }
 
-    fun cachedRate(maxAgeSec: Long = 24 * 3600): Double? {
-        val at = prefs.getLong("rate_at", 0L)
-        val v = prefs.getFloat("rate", 0f).toDouble()
-        return if (v > 0 && clockMs() / 1000 - at <= maxAgeSec) v else null
-    }
+    val awaitingPayment: Boolean get() = nowSec() - prefs.getLong("pay_started", 0L) < 3 * 86_400
 
-    fun saveRate(v: Double) { prefs.edit().putFloat("rate", v.toFloat()).putLong("rate_at", clockMs() / 1000).apply() }
+    fun paymentStarted() { prefs.edit().putLong("pay_started", nowSec()).apply() }
+
+    fun syncPayments(get: (String) -> String, pause: () -> Unit = { Thread.sleep(1200) }): Boolean {
+        val tags = (listOf(code) + oldCodes).filter(SupportPay::isPayCode).map(SupportChain::tag).toSet()
+        val payments = SupportChain.fetch(SupportConfig.WALLET, tags, get, pause)
+        val until = SupportChain.until(payments, keyUntilSec() ?: 0L)
+        val previous = prefs.getLong("chain_until", 0L)
+        if (until <= previous || until <= nowSec()) return false
+        prefs.edit().putLong("chain_until", until).remove("pay_started").apply()
+        return true
+    }
 
     companion object {
         fun isActive(context: Context): Boolean = SupportStore(context).isActive

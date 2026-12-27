@@ -82,6 +82,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         AppUpdate.check(this)
+        checkPayment()
         dev.modforge.build.GitHubBackup.onVisible(this, true)
         val app = applicationContext
         runCatching { dev.modforge.build.ReleasePublisher.start(app) }
@@ -93,6 +94,19 @@ class MainActivity : ComponentActivity() {
         dev.modforge.build.GitHubBackup.onVisible(this, false)
         val app = applicationContext
         kotlin.concurrent.thread { runCatching { dev.modforge.editor.AutoBackup.daily(app) } }
+    }
+
+    private fun checkPayment() {
+        val app = applicationContext
+        kotlin.concurrent.thread {
+            runCatching {
+                val store = SupportStore(app)
+                if (store.awaitingPayment && store.syncPayments({ dev.modforge.net.Http.get(it) })) {
+                    SubscriptionReminder.schedule(app, justActivated = true)
+                    runOnUiThread { activations++ }
+                }
+            }
+        }
     }
 
     private fun openBuildFrom(intent: Intent?) {

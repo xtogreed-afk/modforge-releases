@@ -51,6 +51,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -68,10 +69,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.modforge.net.Http
+import dev.modforge.support.SupportChain
 import dev.modforge.support.SupportConfig
 import dev.modforge.support.SupportKey
 import dev.modforge.support.SupportPay
-import dev.modforge.support.SupportRate
 import dev.modforge.support.SupportStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -109,12 +110,6 @@ private fun openLink(ctx: Context, url: String): Boolean = try {
     false
 }
 
-private sealed class RateState {
-    object Loading : RateState()
-    class Ready(val usdPerGram: Double, val fresh: Boolean) : RateState()
-    object Failed : RateState()
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SupportScreen(onBack: () -> Unit, handleBack: Boolean = true) {
@@ -123,9 +118,13 @@ fun SupportScreen(onBack: () -> Unit, handleBack: Boolean = true) {
     var code by remember { mutableStateOf(store.code) }
     var until by remember { mutableStateOf(store.activeUntilSec()) }
     var nowSec by remember { mutableLongStateOf(store.nowSec()) }
-    var reloadRate by remember { mutableIntStateOf(0) }
-    var rate by remember { mutableStateOf<RateState>(RateState.Loading) }
-    var dayPlan by remember { mutableStateOf(false) }
+    var tariff by remember { mutableStateOf(SupportConfig.tariffs.first()) }
+    var waiting by remember { mutableStateOf(store.awaitingPayment) }
+    var checking by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var checkNow by remember { mutableIntStateOf(0) }
+    var manual by remember { mutableStateOf(false) }
+    var oldKey by remember { mutableStateOf(false) }
     var keyText by remember { mutableStateOf("") }
     var keyError by remember { mutableStateOf<String?>(null) }
     val expiring = until?.let { daysLeft(it, nowSec) <= 5 } ?: false
@@ -133,22 +132,34 @@ fun SupportScreen(onBack: () -> Unit, handleBack: Boolean = true) {
 
     BackHandler(enabled = handleBack, onBack = onBack)
 
-    val payNano = (rate as? RateState.Ready)?.let { SupportPay.amountNano(SupportConfig.PRICE_USD, SupportConfig.MARGIN_PERCENT, it.usdPerGram) }
-    val topAmount: String? = if (until == null || expiring) {
-        when {
-            payNano != null -> "≈ ${SupportPay.formatGram(payNano)} GRAM"
-            rate is RateState.Failed -> tr("курс GRAM недоступен", "GRAM rate unavailable")
-            else -> tr("считаю сумму…", "calculating amount…")
+    LaunchedEffect(checkNow, code) {
+        var attempt = 0
+        while (waiting || (checkNow > 0 && attempt == 0)) {
+            checking = true
+            val result = withContext(Dispatchers.IO) { runCatching { store.syncPayments({ Http.get(it, timeoutMs = 15_000) }) } }
+            checking = false
+            nowSec = store.nowSec()
+            if (result.getOrDefault(false)) {
+                until = store.activeUntilSec()
+                showPay = false
+                waiting = false
+                status = null
+                dev.modforge.notify.SubscriptionReminder.schedule(ctx, justActivated = true)
+                until?.let { Toast.makeText(ctx, tr("Подписка активна до ${dateText(it)}", "Subscription active until ${dateText(it)}"), Toast.LENGTH_LONG).show() }
+                break
+            }
+            status = if (result.isFailure) tr("Не удалось проверить: нет связи с сетью TON. Повторю.", "Couldn't check: the TON network is unreachable. Will retry.")
+            else tr("Оплата пока не найдена. Обычно она появляется за пару минут.", "Payment not found yet. It usually shows up within a couple of minutes.")
+            attempt++
+            if (!waiting || attempt >= 40) break
+            kotlinx.coroutines.delay(15_000)
         }
-    } else null
+    }
 
-    LaunchedEffect(reloadRate) {
-        rate = RateState.Loading
-        val live = withContext(Dispatchers.IO) { SupportRate.fetch { Http.get(it, timeoutMs = 8_000) } }
-        rate = when {
-            live != null -> { store.saveRate(live); RateState.Ready(live, fresh = true) }
-            else -> store.cachedRate()?.let { RateState.Ready(it, fresh = false) } ?: RateState.Failed
-        }
+    fun startWaiting() {
+        store.paymentStarted()
+        waiting = true
+        checkNow++
     }
 
     fun tryActivate(text: String) {
@@ -178,7 +189,7 @@ fun SupportScreen(onBack: () -> Unit, handleBack: Boolean = true) {
             Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            StatusCard(until, nowSec, expiring, topAmount)
+            StatusCard(until, nowSec, expiring)
 
             BenefitsCard()
 
@@ -193,76 +204,48 @@ fun SupportScreen(onBack: () -> Unit, handleBack: Boolean = true) {
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                if (!SupportConfig.configured) {
-                    StepCard(null, tr("Оплата ещё не настроена", "Payments aren't set up yet")) {
-                        Text(
-                            tr("В приложении не указан кошелёк, бот или публичный ключ (файл SupportConfig.kt). ", "The app has no wallet, bot or public key configured (SupportConfig.kt). ") +
-                                tr("Если у вас уже есть ключ, его можно вставить ниже.", "If you already have a key, you can paste it below."),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        if (rate is RateState.Failed) OutlinedButton(shapes = ButtonDefaults.shapes(), onClick = { reloadRate++ }) { Text(tr("Обновить курс", "Refresh rate")) }
-                    }
-                } else {
-                    StepCard(1, tr("Откройте бота", "Open the bot")) {
-                        Text(
-                            tr("Сначала бот, потом оплата: он должен запомнить ваш код. Комментарии в блокчейне видны всем, ", "Bot first, then payment: it has to remember your code. Blockchain comments are public, ") +
-                                tr("и без этого шага чужой человек мог бы забрать ключ раньше вас.", "and without this step a stranger could claim the key before you."),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        Button(
-                            shapes = ButtonDefaults.shapes(),
-                            onClick = {
-                                if (!openLink(ctx, SupportPay.botLink(SupportConfig.BOT_USERNAME, code))) {
-                                    Toast.makeText(ctx, tr("Не нашёл Telegram. Откройте бота @${SupportConfig.BOT_USERNAME} и отправьте ему /start $code", "Telegram not found. Open the bot @${SupportConfig.BOT_USERNAME} and send it /start $code"), Toast.LENGTH_LONG).show()
-                                }
-                            },
-                        ) { Text(tr("Открыть бота", "Open bot")) }
-                    }
-
-                    StepCard(2, tr("Отправьте GRAM", "Send GRAM")) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(selected = !dayPlan, onClick = { dayPlan = false }, label = { Text(tr("${SupportConfig.PERIOD_DAYS} дней", "${SupportConfig.PERIOD_DAYS} days")) })
-                            FilterChip(selected = dayPlan, onClick = { dayPlan = true }, label = { Text(tr("1 день · ${SupportPay.formatGram(SupportConfig.DAY_PRICE_NANO)} GRAM", "1 day · ${SupportPay.formatGram(SupportConfig.DAY_PRICE_NANO)} GRAM")) })
-                        }
-                        val r = rate
-                        when {
-                            dayPlan -> PayDetails(ctx, SupportConfig.DAY_PRICE_NANO, code, tr("Фиксированная цена за 1 день, от курса не зависит.", "Fixed price for 1 day, independent of the exchange rate."))
-                            r is RateState.Ready -> PayDetails(
-                                ctx, SupportPay.amountNano(SupportConfig.PRICE_USD, SupportConfig.MARGIN_PERCENT, r.usdPerGram), code,
-                                tr("Курс: 1 GRAM ≈ ${"%.2f".format(r.usdPerGram)} \$", "Rate: 1 GRAM ≈ ${"%.2f".format(r.usdPerGram)} \$") + (if (r.fresh) "" else tr(" (сохранённый, интернет недоступен)", " (saved rate, no internet)")) +
-                                    tr(". Чуть больше суммы тоже подойдёт, меньше нельзя.", ". Slightly more is fine, less isn't."),
-                            )
-                            r is RateState.Failed -> {
-                                Text(
-                                    tr("Не удалось узнать курс GRAM: нет связи с источниками. Проверьте интернет и повторите.", "Couldn't get the GRAM rate: sources are unreachable. Check your internet and try again."),
-                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
-                                )
-                                OutlinedButton(shapes = ButtonDefaults.shapes(), onClick = { reloadRate++ }) { Text(tr("Повторить", "Retry")) }
-                            }
-                            else -> {
-                                Text(tr("Считаю сумму по текущему курсу…", "Calculating the amount at the current rate…"), style = MaterialTheme.typography.bodySmall)
-                                LinearProgressIndicator(Modifier.fillMaxWidth())
-                            }
+                StepCard(null, tr("Оплата в GRAM", "Pay with GRAM")) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SupportConfig.tariffs.reversed().forEach { item ->
+                            FilterChip(selected = tariff.days == item.days, onClick = { tariff = item }, label = { Text("${item.days} ${daysWord(item.days.toLong())}") })
                         }
                     }
+                    val comment = SupportChain.tag(code)
+                    Button(
+                        shapes = ButtonDefaults.shapes(),
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            val ok = openLink(ctx, SupportPay.tonLink(SupportConfig.WALLET, tariff.nano, comment)) ||
+                                openLink(ctx, SupportPay.webLink(SupportConfig.WALLET, tariff.nano, comment))
+                            if (ok) startWaiting() else manual = true
+                        },
+                    ) { Text(tr("Оплатить ${SupportPay.formatGram(tariff.nano)} GRAM", "Pay ${SupportPay.formatGram(tariff.nano)} GRAM")) }
+                    Text(
+                        tr("Подписка включится сама, когда платёж появится в сети TON.", "The subscription turns on by itself once the payment appears on the TON network."),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    TextButton(onClick = { manual = !manual }) { Text(tr("Оплатить вручную", "Pay manually")) }
+                    if (manual) {
+                        CopyLine(tr("Сумма, GRAM", "Amount, GRAM"), SupportPay.formatGram(tariff.nano), ctx)
+                        CopyLine(tr("Адрес", "Address"), SupportConfig.WALLET, ctx)
+                        CopyLine(tr("Комментарий (обязательно)", "Comment (required)"), comment, ctx)
+                    }
+                    if (checking) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    status?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                    OutlinedButton(shapes = ButtonDefaults.shapes(), enabled = !checking, onClick = { startWaiting() }) { Text(tr("Я оплатил, проверить", "I've paid, check")) }
                 }
+            }
 
-                StepCard(3, tr("Вставьте ключ", "Paste the key")) {
+            TextButton(onClick = { oldKey = !oldKey }) { Text(tr("У меня есть ключ", "I have a key")) }
+            if (oldKey) {
+                StepCard(null, tr("Ключ", "Key")) {
                     OutlinedTextField(
                         value = keyText, onValueChange = { keyText = it; keyError = null },
-                        label = { Text(tr("Ключ из сообщения бота", "Key from the bot's message")) }, modifier = Modifier.fillMaxWidth(),
+                        label = { Text(tr("Ключ MFK1…", "MFK1… key")) }, modifier = Modifier.fillMaxWidth(),
                         minLines = 2, maxLines = 4, isError = keyError != null,
                         supportingText = { keyError?.let { Text(it) } },
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(shapes = ButtonDefaults.shapes(), onClick = {
-                            val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            val text = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString().orEmpty()
-                            keyText = text
-                            if (SupportKey.extract(text) != null) tryActivate(text) else keyError = SupportKey.Reason.Format.text
-                        }) { Text(tr("Вставить и активировать", "Paste and activate")) }
-                        Button(enabled = keyText.isNotBlank(), onClick = { tryActivate(keyText) }) { Text(tr("Активировать", "Activate")) }
-                    }
+                    Button(enabled = keyText.isNotBlank(), onClick = { tryActivate(keyText) }) { Text(tr("Активировать", "Activate")) }
                 }
             }
 
@@ -272,12 +255,13 @@ fun SupportScreen(onBack: () -> Unit, handleBack: Boolean = true) {
                     code = store.code
                     until = store.activeUntilSec()
                     showPay = until == null
-                    Toast.makeText(ctx, if (until != null) tr("Код восстановлен", "Code restored") else tr("Код восстановлен. Вставьте ключ из чата с ботом", "Code restored. Paste the key from your chat with the bot"), Toast.LENGTH_LONG).show()
+                    checkNow++
+                    Toast.makeText(ctx, tr("Код восстановлен, проверяю оплату", "Code restored, checking payments"), Toast.LENGTH_LONG).show()
                 }
                 ok
             }
 
-            FaqBlock(code)
+            FaqBlock()
         }
     }
 }
@@ -303,7 +287,7 @@ private fun PayDetails(ctx: Context, nano: Long, code: String, note: String) {
 }
 
 @Composable
-private fun StatusCard(untilSec: Long?, nowSec: Long, expiring: Boolean, amount: String?) {
+private fun StatusCard(untilSec: Long?, nowSec: Long, expiring: Boolean) {
     val active = untilSec != null
     val left = if (untilSec != null) daysLeft(untilSec, nowSec) else 0L
     Card(
@@ -329,7 +313,7 @@ private fun StatusCard(untilSec: Long?, nowSec: Long, expiring: Boolean, amount:
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    if (untilSec != null) tr("Подписка активна", "Subscription active") else tr("${SupportConfig.PRICE_USD.toInt()} \$ в месяц в GRAM", "${SupportConfig.PRICE_USD.toInt()} \$ per month in GRAM"),
+                    if (untilSec != null) tr("Подписка активна", "Subscription active") else tr("${SupportPay.formatGram(SupportConfig.tariffs.first().nano)} GRAM в месяц", "${SupportPay.formatGram(SupportConfig.tariffs.first().nano)} GRAM per month"),
                     style = MaterialTheme.typography.titleMediumEmphasized,
                 )
                 Text(
@@ -340,17 +324,10 @@ private fun StatusCard(untilSec: Long?, nowSec: Long, expiring: Boolean, amount:
                 if (untilSec != null && expiring) {
                     Text(tr("Скоро закончится, можно продлить заранее.", "Ending soon; you can extend early."), style = MaterialTheme.typography.bodySmall)
                 }
-                if (amount != null) {
-                    Text(
-                        amount, style = MaterialTheme.typography.headlineSmallEmphasized,
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
-                    Text(tr("за ${SupportConfig.PERIOD_DAYS} дней, с запасом ${SupportConfig.MARGIN_PERCENT}% на курс", "for ${SupportConfig.PERIOD_DAYS} days, incl. ${SupportConfig.MARGIN_PERCENT}% rate buffer"), style = MaterialTheme.typography.bodySmall)
-                }
             }
         }
         if (untilSec != null) {
-            val fraction = (left.toFloat() / SupportConfig.PERIOD_DAYS).coerceIn(0f, 1f)
+            val fraction = (left.toFloat() / SupportConfig.tariffs.first().days).coerceIn(0f, 1f)
             LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 20.dp))
         }
     }
@@ -427,7 +404,7 @@ private fun RecoveryCard(ctx: Context, code: String, onRestore: (String) -> Bool
     StepCard(null, tr("Код восстановления", "Recovery code")) {
         CopyLine(tr("Ваш код", "Your code"), code, ctx)
         Text(
-            tr("Сохраните его: с ним подписка переносится на другой телефон.", "Save it: it moves your subscription to another phone."),
+            tr("Сохраните его и никому не показывайте: с ним подписка переносится на другой телефон.", "Save it and keep it private: it moves your subscription to another phone."),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (!open) {
@@ -436,7 +413,7 @@ private fun RecoveryCard(ctx: Context, code: String, onRestore: (String) -> Bool
             OutlinedTextField(
                 value = entered, onValueChange = { entered = it; wrong = false },
                 label = { Text(tr("Старый код, MF-…", "Old code, MF-…")) }, singleLine = true, isError = wrong,
-                supportingText = { if (wrong) Text(tr("Код — это MF- и 8 букв или цифр", "A code is MF- plus 8 letters or digits")) },
+                supportingText = { if (wrong) Text(tr("Код — это MF- и 8 или 16 букв и цифр", "A code is MF- plus 8 or 16 letters and digits")) },
                 modifier = Modifier.fillMaxWidth(),
             )
             Button(
@@ -449,7 +426,7 @@ private fun RecoveryCard(ctx: Context, code: String, onRestore: (String) -> Bool
 }
 
 @Composable
-private fun FaqBlock(code: String) {
+private fun FaqBlock() {
     Card(
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
@@ -458,16 +435,14 @@ private fun FaqBlock(code: String) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             Text(tr("Вопросы", "FAQ"), style = MaterialTheme.typography.titleSmallEmphasized, modifier = Modifier.padding(vertical = 8.dp))
             Faq(
-                tr("Ключ не приходит", "The key hasn't arrived"),
-                tr("Бот проверяет оплату раз в минуту. Если ключа долго нет, проверьте, что в комментарии платежа ровно $code, ", "The bot checks payments once a minute. If the key takes too long, check that the payment comment is exactly $code, ") +
-                    tr("что сумма не меньше указанной и что бот был открыт до оплаты. Если всё так, напишите боту.", "that the amount isn't less than shown and that you opened the bot before paying. If all is correct, message the bot."),
+                tr("Оплатил, а подписка не включилась", "I paid but the subscription didn't turn on"),
+                tr("Подождите несколько минут и нажмите «Я оплатил, проверить». Комментарий должен быть точно таким, как в приложении, а сумма не меньше указанной.", "Wait a few minutes and tap “I've paid, check”. The comment must match the app exactly and the amount must be no less than shown."),
             )
-            Faq(tr("Нужен ли интернет для подписки?", "Does the subscription need internet?"), tr("Ключ проверяется на телефоне по подписи, интернет нужен только для оплаты и подсказки суммы.", "The key's signature is verified on your phone; internet is only needed to pay and to suggest the amount."))
+            Faq(tr("Нужен ли интернет для подписки?", "Does the subscription need internet?"), tr("Только чтобы увидеть новую оплату. Включённая подписка работает без интернета.", "Only to see a new payment. An active subscription works offline."))
             Faq(
                 tr("Переустановил приложение или новый телефон", "Reinstalled the app or got a new phone"),
-                tr("Введите свой код восстановления, потом вставьте ключ из чата с ботом. Сохраните код заранее: после удаления приложения узнать его будет негде, кроме чата с ботом и комментария к платежу.", "Enter your recovery code, then paste the key from your chat with the bot. Save the code in advance: after uninstalling, you can only find it in the bot chat and the payment comment."),
+                tr("Введите свой код восстановления, приложение само найдёт оплату. Сохраните код заранее: после удаления приложения узнать его будет негде.", "Enter your recovery code and the app will find your payments. Save the code in advance: after uninstalling there is nowhere to look it up."),
             )
-            Faq(tr("Один ключ на два телефона?", "One key for two phones?"), tr("Да, если на обоих введён один код восстановления. Никому не передавайте код вместе с ключом.", "Yes, if both have the same recovery code. Never share the code together with the key."))
             Faq(tr("Что будет, когда подписка закончится?", "What happens when the subscription ends?"), tr("Проекты и сборки остаются как были. Закрываются только история сборок и резервные копии, продлить можно в любой момент.", "Projects and builds stay as they were. Only build history and backups are locked; you can extend any time."))
         }
     }
