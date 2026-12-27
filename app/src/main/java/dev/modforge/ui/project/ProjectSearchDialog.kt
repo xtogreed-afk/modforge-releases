@@ -1,5 +1,8 @@
 package dev.modforge.ui.project
 
+import androidx.compose.material3.ButtonDefaults
+import dev.modforge.L10n
+import dev.modforge.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.AlertDialog
@@ -65,7 +67,6 @@ import java.io.File
 internal fun ProjectSearchDialog(
     root: File,
     initial: FindState,
-
     onBeforeSearch: () -> Unit,
     onDismiss: () -> Unit,
     onOpenHit: (hit: Hit, query: String, options: SearchOptions, replacement: String) -> Unit,
@@ -117,51 +118,51 @@ internal fun ProjectSearchDialog(
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
-            shape = RoundedCornerShape(24.dp),
+            shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.surface,
             modifier = Modifier.fillMaxWidth().fillMaxHeight(0.94f).padding(12.dp),
         ) {
             Column(Modifier.fillMaxSize().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Поиск по проекту", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                    IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, "Закрыть") }
+                    Text(tr("Поиск по проекту", "Search in project"), style = MaterialTheme.typography.titleLargeEmphasized, modifier = Modifier.weight(1f))
+                    IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, tr("Закрыть", "Close")) }
                 }
                 Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     CompactField(
-                        value = query, onValueChange = { query = it }, hint = "Найти",
+                        value = query, onValueChange = { query = it }, hint = tr("Найти", "Find"),
                         modifier = Modifier.fillMaxWidth(), isError = compiled.error != null,
                         focus = focus, imeAction = ImeAction.Search,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         FilterChip(selected = caseS, onClick = { caseS = !caseS }, label = { Text("Aa") })
-                        FilterChip(selected = word, onClick = { word = !word }, label = { Text("Слово") })
+                        FilterChip(selected = word, onClick = { word = !word }, label = { Text(tr("Слово", "Word")) })
                         FilterChip(selected = regex, onClick = { regex = !regex }, label = { Text(".*") })
-                        FilterChip(selected = showReplace, onClick = { showReplace = !showReplace }, label = { Text("Замена") })
+                        FilterChip(selected = showReplace, onClick = { showReplace = !showReplace }, label = { Text(tr("Замена", "Replace")) })
                     }
                     CompactField(
-                        value = mask, onValueChange = { mask = it }, hint = "Файлы: *.java, *.json, !*Test.java",
+                        value = mask, onValueChange = { mask = it }, hint = tr("Файлы: *.java, *.json, !*Test.java", "Files: *.java, *.json, !*Test.java"),
                         modifier = Modifier.fillMaxWidth(), imeAction = ImeAction.Done,
                     )
                     if (showReplace) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             CompactField(
-                                value = replacement, onValueChange = { replacement = it }, hint = "Заменить на",
+                                value = replacement, onValueChange = { replacement = it }, hint = tr("Заменить на", "Replace with"),
                                 modifier = Modifier.weight(1f), imeAction = ImeAction.Done,
                             )
-                            Button(onClick = { confirm = true }, enabled = canReplace) { Text("Заменить ($includedCount)") }
+                            Button(shapes = ButtonDefaults.shapes(), onClick = { confirm = true }, enabled = canReplace) { Text(tr("Заменить ($includedCount)", "Replace ($includedCount)")) }
                         }
                     }
                 }
 
                 val status: String? = when {
                     compiled.error != null -> compiled.error
-                    query.isEmpty() -> "Введите текст для поиска"
+                    query.isEmpty() -> tr("Введите текст для поиска", "Enter text to search")
                     res == null -> null
                     res.error != null -> res.error
-                    res.total == 0 -> "Ничего не найдено"
-                    else -> "Найдено: ${res.total} в ${res.files.size} " + filesWord(res.files.size) +
-                        (if (res.shown < res.total) " · показаны первые ${res.shown}" else "") +
-                        (if (res.skipped > 0) " · не прочитано: ${res.skipped}" else "")
+                    res.total == 0 -> tr("Ничего не найдено", "Nothing found")
+                    else -> tr("Найдено: ${res.total} в ${res.files.size} ", "Found: ${res.total} in ${res.files.size} ") + filesWord(res.files.size) +
+                        (if (res.shown < res.total) tr(" · показаны первые ${res.shown}", " · showing first ${res.shown}") else "") +
+                        (if (res.skipped > 0) tr(" · не прочитано: ${res.skipped}", " · unread: ${res.skipped}") else "")
                 }
                 Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (searching) {
@@ -169,7 +170,7 @@ internal fun ProjectSearchDialog(
                         Spacer(Modifier.width(8.dp))
                     }
                     Text(
-                        status ?: if (searching) "Поиск…" else "",
+                        status ?: if (searching) tr("Поиск…", "Searching…") else "",
                         style = MaterialTheme.typography.labelMedium,
                         color = if (compiled.error != null || res?.error != null) MaterialTheme.colorScheme.error
                         else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -237,8 +238,8 @@ internal fun ProjectSearchDialog(
                         if (fh.hits.size < fh.count) {
                             item(key = "m:${fh.rel}") {
                                 Text(
-                                    if (fh.hits.isEmpty()) "Совпадения в этом файле не показаны: достигнут предел списка"
-                                    else "…и ещё ${fh.count - fh.hits.size}",
+                                    if (fh.hits.isEmpty()) tr("Совпадения в этом файле не показаны: достигнут предел списка", "Matches in this file are hidden: list limit reached")
+                                    else tr("…и ещё ${fh.count - fh.hits.size}", "…and ${fh.count - fh.hits.size} more"),
                                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(start = 60.dp, top = 2.dp, bottom = 6.dp),
                                 )
@@ -253,11 +254,11 @@ internal fun ProjectSearchDialog(
     if (confirm) {
         AlertDialog(
             onDismissRequest = { confirm = false },
-            title = { Text("Заменить во всём проекте?") },
+            title = { Text(tr("Заменить во всём проекте?", "Replace in the whole project?")) },
             text = {
                 Text(
-                    "«$query» → «$replacement»\n$includedCount ${occWord(includedCount)} в ${included.size} ${filesWord(included.size)}. " +
-                        "Файлы изменятся сразу. Сразу после замены её можно отменить.",
+                    tr("«$query» → «$replacement»\n$includedCount ${occWord(includedCount)} в ${included.size} ${filesWord(included.size)}. ", "“$query” → “$replacement”\n$includedCount ${occWord(includedCount)} in ${included.size} ${filesWord(included.size)}. ") +
+                        tr("Файлы изменятся сразу. Сразу после замены её можно отменить.", "Files change immediately. You can undo right after replacing."),
                 )
             },
             confirmButton = {
@@ -267,21 +268,22 @@ internal fun ProjectSearchDialog(
                     if (re != null) {
                         onReplace(included.map { SearchFile(it.rel, File(root, it.rel)) }, re, replacement, regex)
                     }
-                }) { Text("Заменить") }
+                }) { Text(tr("Заменить", "Replace")) }
             },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Отмена") } },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text(tr("Отмена", "Cancel")) } },
         )
     }
 }
 
-private fun filesWord(n: Int): String = plural(n, "файле", "файлах", "файлах")
+private fun filesWord(n: Int): String = plural(n, tr("файле", "file"), tr("файлах", "files"), tr("файлах", "files"))
 
-private fun occWord(n: Int): String = plural(n, "вхождение", "вхождения", "вхождений")
+private fun occWord(n: Int): String = plural(n, tr("вхождение", "match"), tr("вхождения", "matches"), tr("вхождений", "matches"))
 
 private fun plural(n: Int, one: String, few: String, many: String): String {
     val m10 = n % 10
     val m100 = n % 100
     return when {
+        L10n.en -> if (n == 1) one else many
         m10 == 1 && m100 != 11 -> one
         m10 in 2..4 && m100 !in 12..14 -> few
         else -> many

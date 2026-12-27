@@ -1,5 +1,17 @@
 package dev.modforge.ui.home
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.SearchBarDefaults
+import androidx.compose.material3.DockedSearchBar
+import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.LargeFlexibleTopAppBar
+import dev.modforge.tr
 import dev.modforge.ui.components.sharedBadge
 import dev.modforge.ui.components.isWideScreen
 import dev.modforge.ui.components.BadgeSource
@@ -16,6 +28,16 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.activity.compose.BackHandler
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.School
+import dev.modforge.ui.components.tourTarget
+import dev.modforge.ui.components.Tour
+import androidx.compose.material.icons.rounded.SelectAll
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.TopAppBar
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material3.FilledTonalIconButton
@@ -23,7 +45,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import dev.modforge.ui.components.appear
-import dev.modforge.ui.components.pressScale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -71,7 +92,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.modforge.ModForgeApp
 import dev.modforge.ui.boot.MdkCacheState
@@ -98,10 +118,6 @@ fun HomeScreen(
     onOpenProject: (String) -> Unit,
     onOverview: (String) -> Unit,
     refreshKey: Int,
-    versions: VersionsState,
-    onRefreshVersions: () -> Unit,
-    mdk: MdkCacheState,
-    onPrefetchMdk: () -> Unit,
     onSupport: () -> Unit,
     onSettings: () -> Unit,
 ) {
@@ -112,36 +128,71 @@ fun HomeScreen(
     LaunchedEffect(refreshKey, reload) { projects = repo.listProjects() }
     val transfer = rememberProjectTransfer(repo) { reload++ }
 
+    var marked by rememberSaveable { mutableStateOf(ArrayList<String>()) }
+    val selected = marked.filter { id -> projects.any { it.config.modId == id } }
+    val selecting = homeTab.intValue == 0 && selected.isNotEmpty()
+    var deleting by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
+    fun toggle(id: String) { marked = ArrayList(if (id in marked) marked - id else marked + id) }
+    BackHandler(enabled = selecting) { marked = ArrayList() }
+
     val context = LocalContext.current
     var query by rememberSaveable { mutableStateOf("") }
     var notices by remember { mutableStateOf(false) }
     var tools by remember { mutableStateOf(false) }
+    var searching by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     val wide = isWideScreen()
     val haptic = LocalHapticFeedback.current
-    val sections = listOf("Проекты" to Icons.Rounded.Folder, "Обзор" to Icons.Rounded.Explore)
+    val sections = listOf(tr("Проекты", "Projects") to Icons.Rounded.Folder, tr("Шаблоны", "Templates") to Icons.Rounded.Explore)
     fun select(i: Int) {
         if (homeTab.intValue != i) haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
         homeTab.intValue = i
+        marked = ArrayList()
     }
+    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
+        modifier = if (homeTab.intValue == 0) Modifier.nestedScroll(scroll.nestedScrollConnection) else Modifier,
+        topBar = {
+            if (selecting) TopAppBar(
+                title = { Text(tr("Выбрано: ${selected.size}", "Selected: ${selected.size}")) },
+                navigationIcon = {
+                    IconButton(onClick = { marked = ArrayList() }) { Icon(Icons.Rounded.Close, tr("Отменить выбор", "Clear selection")) }
+                },
+                actions = {
+                    IconButton(onClick = { marked = ArrayList(projects.map { it.config.modId }) }) {
+                        Icon(Icons.Rounded.SelectAll, tr("Выбрать все", "Select all"))
+                    }
+                    IconButton(onClick = { transfer.export(selected) }) { Icon(Icons.Rounded.Share, tr("Экспорт в zip", "Export to zip")) }
+                    IconButton(onClick = { deleting = ArrayList(selected) }) { Icon(Icons.Rounded.Delete, tr("Удалить", "Delete")) }
+                },
+            ) else if (homeTab.intValue == 0) LargeFlexibleTopAppBar(
+                title = { Text(tr("Мои проекты", "My projects")) },
+                actions = {
+                    IconButton(onClick = { notices = true }) { Icon(Icons.Rounded.Notifications, tr("Уведомления", "Notifications")) }
+                    IconButton(onClick = onSettings, modifier = Modifier.tourTarget("settings")) { Icon(Icons.Rounded.Settings, tr("Настройки", "Settings")) }
+                    IconButton(onClick = { tools = true }, modifier = Modifier.tourTarget("tools")) { Icon(Icons.Rounded.MoreVert, tr("Инструменты", "Tools")) }
+                },
+                scrollBehavior = scroll,
+            )
+        },
         bottomBar = {
             if (!wide) NavigationBar {
                 sections.forEachIndexed { i, (name, icon) ->
                     NavigationBarItem(
                         selected = homeTab.intValue == i, onClick = { select(i) },
-                        icon = { Icon(icon, null) }, label = { Text(name) },
+                        modifier = if (i == 1) Modifier.tourTarget("templates") else Modifier,
+                    icon = { Icon(icon, null) }, label = { Text(name) },
                     )
                 }
             }
         },
     ) { pad ->
         Row(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad)) {
-
         if (wide) NavigationRail {
             sections.forEachIndexed { i, (name, icon) ->
                 NavigationRailItem(
                     selected = homeTab.intValue == i, onClick = { select(i) },
+                    modifier = if (i == 1) Modifier.tourTarget("templates") else Modifier,
                     icon = { Icon(icon, null) }, label = { Text(name) },
                 )
             }
@@ -158,62 +209,78 @@ fun HomeScreen(
                     val last = projects.firstOrNull { it.config.modId == lastId } ?: projects.firstOrNull()
                     LazyColumn(
                         Modifier.widthIn(max = 840.dp).fillMaxSize().align(Alignment.TopCenter),
-
-                        contentPadding = PaddingValues(start = Spacing.xl, top = Spacing.xl, end = Spacing.xl, bottom = 96.dp),
-                        verticalArrangement = Arrangement.spacedBy(Spacing.m),
+                        contentPadding = PaddingValues(start = Spacing.xl, top = Spacing.s, end = Spacing.xl, bottom = 96.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
-                        item {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text("Мои проекты", Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium)
-                                FilledTonalIconButton(onClick = { tools = true }, modifier = Modifier.size(48.dp)) {
-                                    Icon(Icons.Rounded.Apps, "Инструменты и настройки")
-                                }
-                                Spacer(Modifier.width(Spacing.s))
-                                FilledTonalIconButton(onClick = { notices = true }, modifier = Modifier.size(48.dp)) {
-                                    Icon(Icons.Rounded.Notifications, "Уведомления")
+                        if (projects.size > 1) item {
+                            DockedSearchBar(
+                                inputField = {
+                                    SearchBarDefaults.InputField(
+                                        query = query, onQueryChange = { query = it }, onSearch = { searching = false },
+                                        expanded = searching, onExpandedChange = { searching = it },
+                                        placeholder = { Text(tr("Поиск по модам", "Search mods")) },
+                                        leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                                        trailingIcon = {
+                                            if (searching || query.isNotEmpty()) IconButton(onClick = { query = ""; searching = false }) {
+                                                Icon(Icons.Rounded.Close, tr("Очистить поиск", "Clear search"))
+                                            }
+                                        },
+                                    )
+                                },
+                                expanded = searching,
+                                onExpandedChange = { searching = it },
+                                modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.m),
+                            ) {
+                                Column(Modifier.verticalScroll(rememberScrollState())) {
+                                    shown.forEach { p ->
+                                        ListItem(
+                                            headlineContent = { Text(p.config.modName) },
+                                            supportingContent = { Text("${p.loaderName} ${p.config.mcVersion}") },
+                                            modifier = Modifier.clickable {
+                                                searching = false
+                                                BadgeSource.fromContinue = false
+                                                onOverview(p.config.modId)
+                                            },
+                                        )
+                                    }
                                 }
                             }
                         }
-                        if (projects.size > 1) item {
-                            OutlinedTextField(
-                                value = query, onValueChange = { query = it }, singleLine = true,
-                                placeholder = { Text("Поиск по модам") }, shape = CircleShape,
-                                leadingIcon = { Icon(Icons.Rounded.Search, null) },
-                                trailingIcon = {
-                                    if (query.isNotEmpty()) IconButton(onClick = { query = "" }) {
-                                        Icon(Icons.Rounded.Close, "Очистить поиск")
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
                         if (last != null && q.isEmpty()) item(key = "continue") {
-                            Box(Modifier.appear(0)) {
+                            Box(Modifier.padding(bottom = Spacing.m).appear(0)) {
                                 ContinueCard(
                                     last,
                                     onOpen = { BadgeSource.fromContinue = true; onOverview(last.config.modId) },
-
                                     onBuild = { dev.modforge.build.OpenBuild.modId = last.config.modId },
                                 )
                             }
                         }
-                        item { SectionHeader("Проекты", shown.size) }
+                        item { Box(Modifier.padding(bottom = Spacing.s)) { SectionHeader(tr("Проекты", "Projects"), shown.size) } }
                         if (projects.isEmpty()) {
-                            item { EmptyState(Icons.Rounded.Construction, "Пока пусто", "Нажмите «+», чтобы создать или импортировать мод.") }
+                            item { EmptyState(Icons.Rounded.Construction, tr("Пока пусто", "Nothing here yet"), tr("Нажмите «+», чтобы создать или импортировать мод.", "Tap + to create or import a mod.")) }
                         } else if (shown.isEmpty()) {
-                            item { EmptyState(Icons.Rounded.Search, "Ничего не найдено", "Попробуйте другое название или версию.") }
+                            item { EmptyState(Icons.Rounded.Search, tr("Ничего не найдено", "Nothing found"), tr("Попробуйте другое название или версию.", "Try a different name or version.")) }
                         }
                         items(shown, key = { it.config.modId }) { p ->
-                            Box(Modifier.animateItem().appear(1).pressScale()) {
-                                ProjectCard(p, onExport = { transfer.export(p.config.modId) }) { BadgeSource.fromContinue = false; onOverview(p.config.modId) }
+                            Box(Modifier.animateItem().appear(1)) {
+                                val i = shown.indexOf(p)
+                                val id = p.config.modId
+                                ProjectCard(
+                                    p, first = i == 0, last = i == shown.lastIndex,
+                                    selecting = selecting, selected = id in selected,
+                                    onToggle = { toggle(id) },
+                                    onExport = { transfer.export(listOf(id)) },
+                                    onDelete = { deleting = arrayListOf(id) },
+                                ) { BadgeSource.fromContinue = false; onOverview(id) }
                             }
                         }
                     }
-                    HomeFab(
+                    if (!selecting) HomeFab(
                         onNew = onNewProject,
                         onImport = { transfer.import() },
                         onTemplates = { showPresets(); homeTab.intValue = 1 },
                         modifier = Modifier.align(Alignment.BottomEnd),
+                        buttonModifier = Modifier.tourTarget("add"),
                     )
                 }
                 else -> ExploreTab(
@@ -225,34 +292,38 @@ fun HomeScreen(
         }
     }
 
+    deleting?.let { ids ->
+        DeleteProjectsDialog(
+            repo, ids,
+            names = projects.filter { it.config.modId in ids }.map { it.config.modName },
+            onDismiss = { deleting = null },
+            onDone = { deleting = null; marked = ArrayList(); reload++ },
+        )
+    }
+
     if (tools) ModalBottomSheet(onDismissRequest = { tools = false }) {
         LazyColumn(
             contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp, 0.dp, 20.dp, 32.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            item { Text("Аккаунт и инструменты", style = MaterialTheme.typography.headlineSmall) }
+            item { Text(tr("Инструменты", "Tools"), style = MaterialTheme.typography.headlineSmallEmphasized) }
             item {
-                ActionCard(Icons.Rounded.Settings, "Настройки", "Тема, редактор, сервисы и хранилище.") { tools = false; onSettings() }
-            }
-            item {
-                ActionCard(Icons.Rounded.Save, "Сделать бэкап", "Сохранить изменения прямо сейчас.") {
-                    tools = false
-                    android.widget.Toast.makeText(context, "Сохраняю изменения…", android.widget.Toast.LENGTH_SHORT).show()
-                    val app = context.applicationContext
-                    kotlin.concurrent.thread { dev.modforge.build.GitHubBackup.run(app, manual = true) }
-                }
-            }
-            item {
-                ActionCard(Icons.Rounded.Folder, "Открыть загрузки", "Копии лежат в папке ModForge.") {
+                ActionCard(Icons.Rounded.Folder, tr("Открыть загрузки", "Open downloads"), tr("Копии лежат в папке ModForge.", "Copies are in the ModForge folder.")) {
                     tools = false
                     runCatching { context.startActivity(android.content.Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS)) }
                 }
             }
-            item { VersionsCard(versions, onRefreshVersions) }
-            item { MdkCacheCard(mdk, onPrefetchMdk) }
+            item {
+                ActionCard(Icons.Rounded.School, tr("Обучение", "Tutorial"), tr("Показать подсказки ещё раз.", "Show the hints again.")) {
+                    tools = false
+                    query = ""
+                    homeTab.intValue = 0
+                    Tour.start()
+                }
+            }
             item { SupportCard { tools = false; onSupport() } }
             item {
-                ActionCard(Icons.Rounded.Star, "Поставить звезду", "Открыть проект на GitHub.") {
+                ActionCard(Icons.Rounded.Star, tr("Поставить звезду", "Leave a star"), tr("Открыть проект на GitHub.", "Open the project on GitHub.")) {
                     tools = false
                     val link = android.net.Uri.parse("https://github.com/xtogreed-afk/modforge-releases")
                     runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, link)) }
@@ -262,19 +333,17 @@ fun HomeScreen(
     }
 
     if (notices) ModalBottomSheet(onDismissRequest = { notices = false }) {
-
         val jars = remember {
             java.io.File(context.getExternalFilesDir(null) ?: context.filesDir, "builds")
                 .walkTopDown().filter { it.isFile && it.name.endsWith(".jar") && !it.name.endsWith("-sources.jar") }
                 .sortedByDescending { it.lastModified() }.take(20).toList()
         }
         LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(24.dp, 0.dp, 24.dp, 32.dp)) {
-            item { Text("Уведомления", style = MaterialTheme.typography.headlineSmall) }
+            item { Text(tr("Уведомления", "Notifications"), style = MaterialTheme.typography.headlineSmallEmphasized) }
             if (jars.isEmpty()) item {
-                Text("Пока ничего. Готовые сборки появятся здесь.", Modifier.padding(vertical = 24.dp))
+                Text(tr("Пока ничего. Готовые сборки появятся здесь.", "Nothing yet. Finished builds will show up here."), Modifier.padding(vertical = 24.dp))
             }
             items(jars) { jar ->
-
                 val builds = java.io.File(context.getExternalFilesDir(null) ?: context.filesDir, "builds")
                 val id = jar.relativeTo(builds).invariantSeparatorsPath.substringBefore('/')
                 val exists = projects.any { it.config.modId == id }
@@ -284,7 +353,7 @@ fun HomeScreen(
                         dev.modforge.build.OpenBuild.modId = id
                     }.padding(vertical = 10.dp),
                 ) {
-                    Text("Сборка готова: ${jar.name}", fontWeight = FontWeight.Bold)
+                    Text(tr("Сборка готова: ${jar.name}", "Build ready: ${jar.name}"), style = MaterialTheme.typography.bodyLargeEmphasized)
                     Text(
                         java.text.DateFormat.getDateTimeInstance(3, 3).format(java.util.Date(jar.lastModified())),
                         style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
@@ -297,35 +366,66 @@ fun HomeScreen(
 }
 
 @Composable
-private fun ProjectCard(p: ProjectMeta, onExport: () -> Unit, onClick: () -> Unit) {
+private fun ProjectCard(
+    p: ProjectMeta,
+    first: Boolean,
+    last: Boolean,
+    selecting: Boolean,
+    selected: Boolean,
+    onToggle: () -> Unit,
+    onExport: () -> Unit,
+    onDelete: () -> Unit,
+    onClick: () -> Unit,
+) {
+    var menu by remember { mutableStateOf(false) }
+    val outer = MaterialTheme.shapes.large
+    val inner = CornerSize(4.dp)
+    var shape: CornerBasedShape = outer
+    if (!first) shape = shape.copy(topStart = inner, topEnd = inner)
+    if (!last) shape = shape.copy(bottomStart = inner, bottomEnd = inner)
     Card(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        modifier = Modifier.fillMaxWidth(),
+        shape = shape,
+        colors = CardDefaults.cardColors(
+            containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+        ),
+        modifier = Modifier.fillMaxWidth().clip(shape)
+            .combinedClickable(onLongClick = onToggle, onClick = if (selecting) onToggle else onClick),
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             ModBadge(p, size = 48.dp, modifier = if (BadgeSource.fromContinue) Modifier else Modifier.sharedBadge(p.config.modId))
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
-                Text(p.config.modName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(p.config.modName, style = MaterialTheme.typography.titleMediumEmphasized)
                 Text(
-                    "${p.loaderName} ${p.config.mcVersion} · ${p.fileCount} файлов" +
+                    tr("${p.loaderName} ${p.config.mcVersion} · ${p.fileCount} файлов", "${p.loaderName} ${p.config.mcVersion} · ${p.fileCount} files") +
                         if (p.source.startsWith("mdk")) " · MDK" else "",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(p.config.modId, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
             }
-            androidx.compose.material3.IconButton(onClick = onExport) {
-                Icon(Icons.Rounded.Share, "Экспорт в zip")
+            if (selecting) Checkbox(checked = selected, onCheckedChange = { onToggle() })
+            else Box {
+                IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, tr("Действия с проектом", "Project actions")) }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(tr("Экспорт в zip", "Export to zip")) },
+                        leadingIcon = { Icon(Icons.Rounded.Share, null) },
+                        onClick = { menu = false; onExport() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(tr("Удалить", "Delete")) },
+                        leadingIcon = { Icon(Icons.Rounded.Delete, null) },
+                        onClick = { menu = false; onDelete() },
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun VersionsCard(v: VersionsState, onRefresh: () -> Unit) {
+internal fun VersionsCard(v: VersionsState, onRefresh: () -> Unit) {
     val live = v.source == "live"
     Card(
         shape = MaterialTheme.shapes.large,
@@ -337,21 +437,21 @@ private fun VersionsCard(v: VersionsState, onRefresh: () -> Unit) {
         Column(Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Версии Minecraft и загрузчиков", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(tr("Версии Minecraft и загрузчиков", "Minecraft and loader versions"), style = MaterialTheme.typography.titleSmallEmphasized)
                     Text(
                         when {
-                            v.refreshing -> "Загружаю из интернета…"
-                            live -> "Из интернета, обновлено " +
+                            v.refreshing -> tr("Загружаю из интернета…", "Loading from the internet…")
+                            live -> tr("Из интернета, обновлено ", "From the internet, updated ") +
                                 android.text.format.DateUtils.getRelativeTimeSpanString(
                                     v.updatedAt, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS,
                                 )
-                            else -> "Встроенный снимок (без интернета)"
+                            else -> tr("Встроенный снимок (без интернета)", "Built-in snapshot (offline)")
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                IconButton(onClick = onRefresh, enabled = !v.refreshing) { Icon(Icons.Rounded.Refresh, "Обновить версии") }
+                IconButton(onClick = onRefresh, enabled = !v.refreshing) { Icon(Icons.Rounded.Refresh, tr("Обновить версии", "Refresh versions")) }
             }
             if (v.refreshing) {
                 Spacer(Modifier.height(8.dp))
@@ -366,7 +466,7 @@ private fun VersionsCard(v: VersionsState, onRefresh: () -> Unit) {
 }
 
 @Composable
-private fun MdkCacheCard(m: MdkCacheState, onPrefetch: () -> Unit) {
+internal fun MdkCacheCard(m: MdkCacheState, onPrefetch: () -> Unit) {
     Card(
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
@@ -375,19 +475,19 @@ private fun MdkCacheCard(m: MdkCacheState, onPrefetch: () -> Unit) {
         Column(Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Официальные MDK для офлайна", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(tr("Официальные MDK для офлайна", "Official MDKs for offline use"), style = MaterialTheme.typography.titleSmallEmphasized)
                     Text(
                         when {
-                            m.running -> "Скачиваю ${m.label}… (${m.done}/${m.total})"
-                            m.cached == 0 -> "Пока ничего не сохранено: без интернета будет встроенный шаблон"
-                            else -> "Сохранено на устройстве: ${m.cached}"
+                            m.running -> tr("Скачиваю ${m.label}… (${m.done}/${m.total})", "Downloading ${m.label}… (${m.done}/${m.total})")
+                            m.cached == 0 -> tr("Пока ничего не сохранено: без интернета будет встроенный шаблон", "Nothing saved yet: offline, the built-in template is used")
+                            else -> tr("Сохранено на устройстве: ${m.cached}", "Saved on device: ${m.cached}")
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 IconButton(onClick = onPrefetch, enabled = !m.running) {
-                    Icon(Icons.Rounded.Download, "Скачать MDK для офлайна")
+                    Icon(Icons.Rounded.Download, tr("Скачать MDK для офлайна", "Download MDKs for offline use"))
                 }
             }
             if (m.running) {
@@ -418,10 +518,10 @@ private fun SupportCard(onClick: () -> Unit) {
             Icon(Icons.Rounded.Favorite, null)
             Spacer(Modifier.width(16.dp))
             Column {
-                Text("Поддержать проект", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(tr("Поддержать проект", "Support the project"), style = MaterialTheme.typography.titleSmallEmphasized)
                 Text(
-                    if (until != null) "Подписка активна до " + java.text.DateFormat.getDateInstance().format(java.util.Date(until * 1000))
-                    else "Подписка открывает историю сборок и копии",
+                    if (until != null) tr("Подписка активна до ", "Subscription active until ") + java.text.DateFormat.getDateInstance().format(java.util.Date(until * 1000))
+                    else tr("Подписка открывает историю сборок и копии", "Subscription unlocks build history and backups"),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }

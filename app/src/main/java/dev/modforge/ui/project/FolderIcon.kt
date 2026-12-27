@@ -2,7 +2,6 @@ package dev.modforge.ui.project
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -26,8 +25,7 @@ import dev.modforge.editor.FolderKind
 fun FolderIcon(rel: String, modifier: Modifier = Modifier, open: Boolean = false, description: String? = null) {
     val kind = FolderKind.of(rel)
     val tint = if (kind == FolderKind.PLAIN) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary
-
-    Crossfade(open && kind == FolderKind.PLAIN, modifier, animationSpec = tween(FOLDER_ANIM_MS), label = "folder") { opened ->
+    Crossfade(open && kind == FolderKind.PLAIN, modifier, animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(), label = "folder") { opened ->
         Icon(
             when (kind) {
                 FolderKind.JAVA -> Icons.Rounded.Coffee
@@ -41,10 +39,8 @@ fun FolderIcon(rel: String, modifier: Modifier = Modifier, open: Boolean = false
     }
 }
 
-const val FOLDER_ANIM_MS = 220
-
 @Composable
 fun FolderChevron(open: Boolean, modifier: Modifier = Modifier, description: String? = null, tint: Color = LocalContentColor.current) {
-    val angle by animateFloatAsState(if (open) 90f else 0f, tween(FOLDER_ANIM_MS), label = "chevron")
+    val angle by animateFloatAsState(if (open) 90f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "chevron")
     Icon(Icons.Rounded.ChevronRight, description, modifier.rotate(angle), tint = tint)
 }

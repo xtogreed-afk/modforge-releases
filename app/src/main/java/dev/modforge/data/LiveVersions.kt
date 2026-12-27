@@ -1,5 +1,6 @@
 package dev.modforge.data
 
+import dev.modforge.tr
 import dev.modforge.net.Http
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -38,7 +39,6 @@ class LiveVersions(private val json: Json) {
         val fabric = async { runCatching { fabric(base.loader("fabric"), gradleLive.await()) } }
         val forge = async { runCatching { forge(base.loader("forge")) } }
         val neo = async { runCatching { neoforge(base.loader("neoforge")) } }
-        val quilt = async { runCatching { quilt(base.loader("quilt")) } }
 
         val warnings = ArrayList<String>()
         fun pick(name: String, r: kotlin.Result<LoaderDef>, old: LoaderDef?): LoaderDef? {
@@ -51,9 +51,8 @@ class LiveVersions(private val json: Json) {
             pick("Fabric", fabric.await(), base.loader("fabric")),
             pick("Forge", forge.await(), base.loader("forge")),
             pick("NeoForge", neo.await(), base.loader("neoforge")),
-            pick("Quilt", quilt.await(), base.loader("quilt")),
         )
-        val live = warnings.size < 4
+        val live = warnings.size < 3
         Result(
             VersionMatrix(
                 schema = base.schema,
@@ -71,7 +70,7 @@ class LiveVersions(private val json: Json) {
     private fun joinNotes(vararg n: String?) = n.filterNotNull().joinToString(" ").ifBlank { null }
 
     private suspend fun fabric(base: LoaderDef?, gradleLive: String?): LoaderDef = coroutineScope {
-        requireNotNull(base) { "нет описания загрузчика" }
+        requireNotNull(base) { tr("нет описания загрузчика", "no loader description") }
         val games = async { arr(fetch("https://meta.fabricmc.net/v2/versions/game")) }
         val loaders = async { arr(fetch("https://meta.fabricmc.net/v2/versions/loader")) }
         val yarn = async { arr(fetch("https://meta.fabricmc.net/v2/versions/yarn")) }
@@ -88,7 +87,7 @@ class LiveVersions(private val json: Json) {
 
         val loaderVersion = loaders.await().map { it.jsonObject }
             .firstOrNull { it["stable"]?.jsonPrimitive?.booleanOrNull == true }?.str("version")
-            ?: error("нет стабильного загрузчика")
+            ?: error(tr("нет стабильного загрузчика", "no stable loader"))
 
         val bestYarn = HashMap<String, Pair<Int, String>>()
         for (e in yarn.await().map { it.jsonObject }) {
@@ -106,7 +105,7 @@ class LiveVersions(private val json: Json) {
         }
 
         val loomVersion = loom.await()?.let { xmlTag(it, "release") }
-            ?: base.entries.firstOrNull()?.vars?.get("loom_version") ?: error("не найден Loom")
+            ?: base.entries.firstOrNull()?.vars?.get("loom_version") ?: error(tr("не найден Loom", "Loom not found"))
 
         val entries = bestApi.keys.sortedWith { a, b -> Mc.compare(b, a) }.map { mc ->
             val y = bestYarn[mc]?.second
@@ -119,7 +118,7 @@ class LiveVersions(private val json: Json) {
                 java = Mc.java(mc),
                 note = joinNotes(
                     Mc.newVersionNote(mc),
-                    if (y == null) "Для этой версии нет Yarn: используются маппинги Mojang." else null,
+                    if (y == null) tr("Для этой версии нет Yarn: используются маппинги Mojang.", "No Yarn for this version: using Mojang mappings.") else null,
                 ),
                 isNew = Mc.beyondTested(mc),
                 vars = mapOf(
@@ -134,12 +133,12 @@ class LiveVersions(private val json: Json) {
                 mappings = mappings,
             )
         }
-        require(entries.isNotEmpty()) { "пустой список версий" }
+        require(entries.isNotEmpty()) { tr("пустой список версий", "empty version list") }
         base.copy(entries = entries)
     }
 
     private suspend fun forge(base: LoaderDef?): LoaderDef {
-        requireNotNull(base) { "нет описания загрузчика" }
+        requireNotNull(base) { tr("нет описания загрузчика", "no loader description") }
         val promosRoot = obj(fetch("https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json"))
         val promos = promosRoot["promos"]!!.jsonObject
         val rec = HashMap<String, String>()
@@ -162,8 +161,8 @@ class LiveVersions(private val json: Json) {
                 java = Mc.java(mc),
                 note = joinNotes(
                     Mc.newVersionNote(mc),
-                    if (rec[mc] == null) "У этой версии нет «рекомендованной» сборки Forge — взята последняя." else null,
-                    if (!pack.second) "pack_format подставлен приблизительно — проверьте pack.mcmeta." else null,
+                    if (rec[mc] == null) tr("У этой версии нет «рекомендованной» сборки Forge — взята последняя.", "This version has no \"recommended\" Forge build, so the latest one was used.") else null,
+                    if (!pack.second) tr("pack_format подставлен приблизительно — проверьте pack.mcmeta.", "pack_format is approximate. Check pack.mcmeta.") else null,
                 ),
                 isNew = Mc.beyondTested(mc),
                 vars = mapOf(
@@ -180,7 +179,7 @@ class LiveVersions(private val json: Json) {
                 mappings = listOf(MappingOption("official", "Mojang (official)")),
             )
         }
-        require(entries.isNotEmpty()) { "пустой список версий" }
+        require(entries.isNotEmpty()) { tr("пустой список версий", "empty version list") }
         return base.copy(entries = entries)
     }
 
@@ -189,30 +188,26 @@ class LiveVersions(private val json: Json) {
         val p = core.split('.').map { it.toIntOrNull() ?: return null }
         if (p.size < 2) return null
         return when (p[0]) {
-
             in 26..39 -> {
                 val patch = p.getOrElse(2) { 0 }
                 if (patch != 0) "${p[0]}.${p[1]}.$patch" else "${p[0]}.${p[1]}"
             }
-
             in 20..25 -> if (p[1] != 0) "1.${p[0]}.${p[1]}" else "1.${p[0]}"
-
             else -> null
         }
     }
 
     private suspend fun neoforge(base: LoaderDef?): LoaderDef = coroutineScope {
-        requireNotNull(base) { "нет описания загрузчика" }
+        requireNotNull(base) { tr("нет описания загрузчика", "no loader description") }
         val list = async { fetch("https://maven.neoforged.net/api/maven/versions/releases/net/neoforged/neoforge") }
         val mdg = async {
             runCatching {
                 fetch("https://maven.neoforged.net/releases/net/neoforged/moddev/net.neoforged.moddev.gradle.plugin/maven-metadata.xml")
             }.getOrNull()
         }
-
         val versions = Regex("\"(\\d+\\.\\d+\\.\\d+(?:\\.\\d+)?[^\"]*)\"").findAll(list.await()).map { it.groupValues[1] }.toList()
         val moddev = mdg.await()?.let { xmlTag(it, "release") }
-            ?: base.entries.firstOrNull()?.vars?.get("moddev_version") ?: error("не найден ModDevGradle")
+            ?: base.entries.firstOrNull()?.vars?.get("moddev_version") ?: error(tr("не найден ModDevGradle", "ModDevGradle not found"))
 
         val byMc = HashMap<String, MutableList<String>>()
         for (v in versions) {
@@ -231,7 +226,7 @@ class LiveVersions(private val json: Json) {
                 java = Mc.java(mc),
                 note = joinNotes(
                     Mc.newVersionNote(mc),
-                    if (isBeta) "Для этой версии у NeoForge пока только бета-сборки." else null,
+                    if (isBeta) tr("Для этой версии у NeoForge пока только бета-сборки.", "NeoForge only has beta builds for this version so far.") else null,
                 ),
                 isNew = Mc.beyondTested(mc),
                 vars = mapOf(
@@ -247,89 +242,7 @@ class LiveVersions(private val json: Json) {
                 mappings = listOf(MappingOption("official", "Mojang (official)")),
             )
         }
-        require(entries.isNotEmpty()) { "пустой список версий" }
-        base.copy(entries = entries)
-    }
-
-    private suspend fun quilt(base: LoaderDef?): LoaderDef = coroutineScope {
-        requireNotNull(base) { "нет описания загрузчика" }
-        val games = async { arr(fetch("https://meta.quiltmc.org/v3/versions/game")) }
-        val loaders = async { arr(fetch("https://meta.quiltmc.org/v3/versions/loader")) }
-        val qsl = async {
-            arr(fetch("https://api.modrinth.com/v2/project/qsl/version?loaders=%5B%22quilt%22%5D"))
-        }
-        val maps = async {
-            runCatching {
-                fetch("https://maven.quiltmc.org/repository/release/org/quiltmc/quilt-mappings/maven-metadata.xml")
-            }.getOrNull()
-        }
-        val loom = async {
-            runCatching { fetch("https://maven.quiltmc.org/repository/release/org/quiltmc/loom/maven-metadata.xml") }
-                .getOrNull()
-        }
-
-        val stableGames = games.await().map { it.jsonObject }
-            .filter { it["stable"]?.jsonPrimitive?.booleanOrNull == true }
-            .mapNotNull { it.str("version") }
-            .filter { Mc.isRelease(it) && Mc.compare(it, "1.20.1") >= 0 }.toSet()
-
-        val loaderVersions = loaders.await().mapNotNull { it.jsonObject.str("version") }
-        val loaderVersion = loaderVersions.firstOrNull { !it.contains('-') } ?: loaderVersions.firstOrNull()
-            ?: error("нет загрузчика")
-
-        val qfapi = HashMap<String, String>()
-        for (e in qsl.await().map { it.jsonObject }) {
-            val vn = e.str("version_number") ?: continue
-            for (g in e["game_versions"]?.jsonArray.orEmpty()) {
-                val mc = g.jsonPrimitive.contentOrNull ?: continue
-                if (mc in stableGames && mc !in qfapi) qfapi[mc] = vn
-            }
-        }
-
-        val bestMap = HashMap<String, Pair<Int, String>>()
-        maps.await()?.let { xml ->
-            for (v in xmlVersions(xml)) {
-                val mc = v.substringBefore('+')
-                val b = v.substringAfter("build.", "").toIntOrNull() ?: continue
-                if (bestMap[mc]?.first?.let { it < b } != false) bestMap[mc] = b to v
-            }
-        }
-
-        val loomVersion = loom.await()?.let { xmlTag(it, "release") }
-            ?: base.entries.firstOrNull()?.vars?.get("loom_version") ?: "1.9.+"
-
-        val entries = qfapi.keys.sortedWith { a, b -> Mc.compare(b, a) }.map { mc ->
-            val qm = bestMap[mc]?.second
-            Entry(
-                mc = mc,
-                java = Mc.java(mc),
-                note = joinNotes(
-                    "Quilt: версии берутся из официальных API, но шаблон Quilt наименее надёжен.",
-                    Mc.newVersionNote(mc),
-                    if (qm == null) "Для этой версии нет Quilt Mappings: используются маппинги Mojang." else null,
-                ),
-                isNew = Mc.beyondTested(mc),
-                vars = mapOf(
-                    "gradle_version" to "8.14.3",
-                    "recipes_dir" to Mc.recipesDir(mc),
-                    "loot_dir" to Mc.lootDir(mc),
-                    "loader_version" to loaderVersion,
-                    "loom_version" to loomVersion,
-                    "qfapi_version" to qfapi.getValue(mc),
-                    "quilt_mappings" to (qm ?: ""),
-                ),
-                mappings = buildList {
-                    if (qm != null) add(
-                        MappingOption(
-                            "quilt", "Quilt Mappings",
-                            "mappings loom.layered { addLayer(quiltMappings.mappings(\"org.quiltmc:quilt-mappings:\${project.quilt_mappings}:v2\")) }",
-                        ),
-                    )
-                    add(MappingOption("mojmap", "Mojang (official)", "mappings loom.officialMojangMappings()"))
-                },
-            )
-        }
-        require(entries.isNotEmpty()) { "пустой список версий" }
+        require(entries.isNotEmpty()) { tr("пустой список версий", "empty version list") }
         base.copy(entries = entries)
     }
 }

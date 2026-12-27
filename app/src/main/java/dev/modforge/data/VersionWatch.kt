@@ -3,9 +3,7 @@ package dev.modforge.data
 object VersionWatch {
 
     class Found(
-
         val seen: Map<String, Set<String>>,
-
         val fresh: Map<String, List<String>>,
     )
 

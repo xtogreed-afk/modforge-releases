@@ -1,5 +1,7 @@
 package dev.modforge.build
 
+import dev.modforge.tr
+import dev.modforge.editor.writeBytesSafe
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -35,8 +37,8 @@ object GitHistory {
     private fun ensureOk(r: GitHubApi.Response) {
         when {
             r.code == 401 -> throw AuthExpiredException()
-            r.code == 404 -> throw BuildException("Репозиторий не найден или токен не видит его")
-            !r.ok -> throw BuildException("GitHub ответил ${r.code}")
+            r.code == 404 -> throw BuildException(tr("Репозиторий не найден или токен не видит его", "Repository not found or the token has no access to it") + GitHubConfig.accessHint())
+            !r.ok -> throw BuildException(tr("GitHub ответил ${r.code}", "GitHub returned ${r.code}"))
         }
     }
 
@@ -53,7 +55,7 @@ object GitHistory {
                 concl == "success" -> true
                 else -> false
             }
-            HistoryItem(sha, title.ifBlank { "без названия" }, o.str("created_at").orEmpty(), ok, o.str("html_url"))
+            HistoryItem(sha, title.ifBlank { tr("без названия", "untitled") }, o.str("created_at").orEmpty(), ok, o.str("html_url"))
         }
     }
 
@@ -67,7 +69,7 @@ object GitHistory {
             val c = o["commit"] as? JsonObject
             val msg = c?.str("message")?.lineSequence()?.firstOrNull().orEmpty()
             val date = (c?.get("committer") as? JsonObject)?.str("date").orEmpty()
-            HistoryItem(sha, msg.removePrefix("ModForge: ").replace(" [skip ci]", "").ifBlank { "копия" }, date, true, o.str("html_url"))
+            HistoryItem(sha, msg.removePrefix("ModForge: ").replace(" [skip ci]", "").ifBlank { tr("копия", "backup") }, date, true, o.str("html_url"))
         }
     }
 
@@ -77,19 +79,19 @@ object GitHistory {
         when {
             have.ok -> return
             have.code == 401 -> throw AuthExpiredException()
-            have.code != 404 && have.code != 409 -> throw BuildException("GitHub ответил ${have.code}")
+            have.code != 404 && have.code != 409 -> throw BuildException(tr("GitHub ответил ${have.code}", "GitHub returned ${have.code}"))
         }
         val main = api.request("GET", "${repo(cfg)}/git/ref/heads/${cfg.branch}")
         if (main.code == 401) throw AuthExpiredException()
-        if (!main.ok) throw BuildException("Сначала отправь проект в ветку ${cfg.branch}: копии создаются от неё")
+        if (!main.ok) throw BuildException(tr("Сначала отправьте проект в ветку ${cfg.branch}: копии создаются от неё", "Push the project to the ${cfg.branch} branch first: backups are created from it"))
         val sha = (main.json()["object"] as? JsonObject)?.str("sha")
-            ?: throw BuildException("GitHub не назвал коммит ветки ${cfg.branch}")
+            ?: throw BuildException(tr("GitHub не назвал коммит ветки ${cfg.branch}", "GitHub didn't return the commit of branch ${cfg.branch}"))
         val c = api.request("POST", "${repo(cfg)}/git/refs", buildJsonObject {
             put("ref", "refs/heads/$BACKUP_BRANCH")
             put("sha", sha)
         })
         if (c.code == 401) throw AuthExpiredException()
-        if (!c.ok) throw BuildException("Не создалась ветка $BACKUP_BRANCH (${c.code})")
+        if (!c.ok) throw BuildException(tr("Не создалась ветка $BACKUP_BRANCH (${c.code})", "Couldn't create branch $BACKUP_BRANCH (${c.code})"))
     }
 
     suspend fun backup(project: File, modId: String, cfg: RemoteConfig, listener: BuildListener): RemoteBuilder.Pushed {
@@ -97,7 +99,7 @@ object GitHistory {
         val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date())
         return RemoteBuilder.pushOnly(
             project, modId, cfg.copy(branch = BACKUP_BRANCH, createIfMissing = false), listener,
-            commitMessage = "ModForge: резервная копия $modId $stamp [skip ci]",
+            commitMessage = tr("ModForge: резервная копия $modId $stamp [skip ci]", "ModForge: backup $modId $stamp [skip ci]"),
         )
     }
 
@@ -115,7 +117,7 @@ object GitHistory {
             val stage = File(safetyDir, "stage-${System.nanoTime()}")
             try {
                 val incoming = unpack(ZipInputStream(ByteArrayInputStream(zip)), stage, stripRoot = true)
-                if (incoming.isEmpty()) throw BuildException("В архиве коммита нет файлов")
+                if (incoming.isEmpty()) throw BuildException(tr("В архиве коммита нет файлов", "The commit archive has no files"))
                 val safety = makeSafetyCopy(project, modId, safetyDir)
                 applyStage(project, stage, incoming, safety)
             } finally {
@@ -128,7 +130,7 @@ object GitHistory {
         val stage = File(safetyDir, "stage-${System.nanoTime()}")
         try {
             val incoming = safetyZip.inputStream().buffered().use { unpack(ZipInputStream(it), stage, stripRoot = false) }
-            if (incoming.isEmpty()) throw BuildException("Копия пуста")
+            if (incoming.isEmpty()) throw BuildException(tr("Копия пуста", "The backup is empty"))
             applyStage(project, stage, incoming, null)
         } finally {
             stage.deleteRecursively()
@@ -141,7 +143,6 @@ object GitHistory {
             while (true) {
                 val e = zis.nextEntry ?: break
                 if (e.isDirectory) continue
-
                 val rel = if (stripRoot) e.name.substringAfter('/', "") else e.name
                 if (rel.isEmpty() || rel.split('/').any { it == ".." || it.isEmpty() }) continue
                 val dest = File(stage, rel)
@@ -178,7 +179,7 @@ object GitHistory {
             for (rel in incoming) {
                 val dest = File(project, rel)
                 dest.parentFile?.mkdirs()
-                File(stage, rel).copyTo(dest, overwrite = true)
+                dest.writeBytesSafe(File(stage, rel).readBytes())
                 written++
             }
             project.walkTopDown().onEnter { it == project || it.name !in RemoteBuilder.SKIP_DIRS }
@@ -186,8 +187,8 @@ object GitHistory {
                 .forEach { if (it.list().isNullOrEmpty()) it.delete() }
             return RestoreReport(written, removed, safety)
         } catch (e: java.io.IOException) {
-            val hint = if (safety != null) " Копия проекта до возврата: ${safety.name}" else ""
-            throw BuildException("Возврат прервался: ${e.message ?: e.javaClass.simpleName}.$hint")
+            val hint = if (safety != null) tr(" Копия проекта до возврата: ${safety.name}", " Project backup from before the restore: ${safety.name}") else ""
+            throw BuildException(tr("Возврат прервался: ${e.message ?: e.javaClass.simpleName}.$hint", "Restore interrupted: ${e.message ?: e.javaClass.simpleName}.$hint"))
         }
     }
 }

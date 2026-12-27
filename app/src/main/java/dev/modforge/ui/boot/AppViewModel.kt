@@ -1,5 +1,6 @@
 package dev.modforge.ui.boot
 
+import dev.modforge.tr
 import android.app.Application
 import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
@@ -16,7 +17,7 @@ import kotlinx.coroutines.withContext
 
 data class BootState(
     val progress: Float = 0f,
-    val label: String = "Запуск…",
+    val label: String = tr("Запуск…", "Starting…"),
     val done: Boolean = false,
     val error: String? = null,
 )
@@ -69,10 +70,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _mdk.value = MdkCacheState(
                 cached = cached,
                 message = when {
-                    r.ok == 0 && r.failed == 0 -> "Нечего скачивать"
-                    r.failed == 0 -> "Готово: скачано ${r.ok}"
-                    r.ok == 0 -> "Нет связи с источниками — проверьте интернет"
-                    else -> "Скачано ${r.ok}, не удалось ${r.failed}"
+                    r.ok == 0 && r.failed == 0 -> tr("Нечего скачивать", "Nothing to download")
+                    r.failed == 0 -> tr("Готово: скачано ${r.ok}", "Done: ${r.ok} downloaded")
+                    r.ok == 0 -> tr("Нет связи с источниками — проверьте интернет", "Can't reach the sources. Check your internet")
+                    else -> tr("Скачано ${r.ok}, не удалось ${r.failed}", "${r.ok} downloaded, ${r.failed} failed")
                 },
             )
         }
@@ -95,8 +96,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 updatedAt = m.updatedAt,
                 message = when {
                     r.warnings.isEmpty() -> null
-                    m.source == "live" -> "Часть источников недоступна: " + r.warnings.joinToString("; ")
-                    else -> "Нет связи с источниками — используются сохранённые версии"
+                    m.source == "live" -> tr("Часть источников недоступна: ", "Some sources are unavailable: ") + r.warnings.joinToString("; ")
+                    else -> tr("Нет связи с источниками — используются сохранённые версии", "Can't reach the sources. Using saved versions")
                 },
             )
         }
@@ -106,23 +107,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val started = SystemClock.elapsedRealtime()
             try {
-                step(0.05f, "Читаю матрицу версий")
+                step(0.05f, tr("Читаю матрицу версий", "Reading version matrix"))
                 val loaders = withContext(Dispatchers.IO) { repo.matrix.loaders.size }
-                step(0.35f, "Загрузчиков: $loaders")
+                step(0.35f, tr("Загрузчиков: $loaders", "Loaders: $loaders"))
 
-                step(0.40f, "Проверяю шаблоны")
+                step(0.40f, tr("Проверяю шаблоны", "Checking templates"))
                 val problems = withContext(Dispatchers.IO) { repo.selfCheck() }
                 if (problems.isNotEmpty()) {
                     _boot.update {
-                        it.copy(error = "Шаблоны повреждены:\n" + problems.take(5).joinToString("\n"))
+                        it.copy(error = tr("Шаблоны повреждены:\n", "Templates are damaged:\n") + problems.take(5).joinToString("\n"))
                     }
                     return@launch
                 }
-                step(0.80f, "Готовлю рабочую папку")
+                step(0.80f, tr("Готовлю рабочую папку", "Preparing workspace"))
                 withContext(Dispatchers.IO) { repo.projectsRoot }
 
-                step(1f, "Готово")
-
+                step(1f, tr("Готово", "Done"))
                 val rest = 1100 - (SystemClock.elapsedRealtime() - started)
                 if (rest > 0) delay(rest)
                 _boot.update { it.copy(done = true) }

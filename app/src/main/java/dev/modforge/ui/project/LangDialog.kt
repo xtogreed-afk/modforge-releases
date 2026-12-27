@@ -1,5 +1,10 @@
 package dev.modforge.ui.project
 
+import dev.modforge.ui.components.MfDraft
+import dev.modforge.ui.components.MfBottomAction
+import androidx.compose.foundation.layout.fillMaxSize
+import dev.modforge.ui.components.MfScreen
+import dev.modforge.tr
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,7 +36,7 @@ import dev.modforge.generator.ModelWriter
 
 @Composable
 internal fun LangFields(en: String, ru: String, onEn: (String) -> Unit, onRu: (String) -> Unit) {
-    Text("Название в игре (необязательно)", style = MaterialTheme.typography.labelLarge)
+    Text(tr("Название в игре (необязательно)", "In-game name (optional)"), style = MaterialTheme.typography.labelLarge)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         OutlinedTextField(
             value = en,
@@ -43,7 +48,7 @@ internal fun LangFields(en: String, ru: String, onEn: (String) -> Unit, onRu: (S
         OutlinedTextField(
             value = ru,
             onValueChange = onRu,
-            label = { Text("Русский") },
+            label = { Text(tr("Русский", "Russian")) },
             singleLine = true,
             modifier = Modifier.weight(1f),
         )
@@ -66,21 +71,21 @@ fun LangDialog(
 
     val request = LangRequest(kind, name.trim(), en.trim(), ru.trim())
     val problem = when {
-        name.isEmpty() -> "Укажите имя"
+        name.isEmpty() -> tr("Укажите имя", "Enter a name")
         ModelWriter.checkName(name) != null -> ModelWriter.checkName(name)
-        en.isBlank() && ru.isBlank() -> "Введите хотя бы одно название"
+        en.isBlank() && ru.isBlank() -> tr("Введите хотя бы одно название", "Enter at least one in-game name")
         else -> LangWriter.checkRequest(request)
     }
     val names = if (kind == LangKind.BLOCK) blockNames else itemNames
     val hints = remember(name, names) { names.filter { name.isEmpty() || it.contains(name.lowercase()) }.take(24) }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        ToolSurface(onDismiss) {
+        MfScreen(tr("Название в игре", "In-game name"), onDismiss, subtitle = tr("Русский и английский", "Russian and English")) { insets ->
+            MfDraft(kind, name, en, ru)
             Column(
-                Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+                Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text("Название в игре", style = MaterialTheme.typography.titleLarge)
 
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     LangKind.values().forEach { k ->
@@ -91,8 +96,8 @@ fun LangDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it; error = null },
-                    label = { Text("Имя (id без namespace)") },
-                    supportingText = { Text(if (name.isEmpty()) "Ключ: ${kind.prefix}.$modId.<имя>" else LangWriter.key(kind, modId, name)) },
+                    label = { Text(tr("Имя (id без namespace)", "Name (id without namespace)")) },
+                    supportingText = { Text(if (name.isEmpty()) tr("Ключ: ${kind.prefix}.$modId.<имя>", "Key: ${kind.prefix}.$modId.<name>") else LangWriter.key(kind, modId, name)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -105,10 +110,7 @@ fun LangDialog(
                     Text(shown, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
 
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text("Отмена") }
-                    TextButton(enabled = problem == null, onClick = { error = onCreate(request) }) { Text("Сохранить") }
-                }
+                MfBottomAction(tr("Сохранить", "Save"), enabled = problem == null) { error = onCreate(request) }
             }
         }
     }

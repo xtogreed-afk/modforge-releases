@@ -1,5 +1,7 @@
 package dev.modforge.editor
 
+import dev.modforge.tr
+
 enum class SuggestKind { CLASS, PACKAGE, FIELD, METHOD, EVENT, KEYWORD }
 
 data class Suggestion(
@@ -46,7 +48,6 @@ class Completer(private val index: ClassIndex?) {
 
     private fun importItems(idx: ClassIndex, typed: String): List<Suggestion> {
         val out = ArrayList<Suggestion>()
-
         if (!typed.contains('.')) {
             if (typed.isEmpty()) {
                 idx.subPackages("", 12).forEach { out += pkgItem("", it) }
@@ -67,7 +68,7 @@ class Completer(private val index: ClassIndex?) {
         return out.take(60)
     }
 
-    private fun pkgItem(base: String, seg: String) = Suggestion(seg, "пакет", SuggestKind.PACKAGE, "$base$seg.")
+    private fun pkgItem(base: String, seg: String) = Suggestion(seg, tr("пакет", "package"), SuggestKind.PACKAGE, "$base$seg.")
 
     private fun importClassItem(c: ClassInfo) =
         Suggestion(c.simple, c.pkg, SuggestKind.CLASS, c.name + ";")
@@ -90,7 +91,7 @@ class Completer(private val index: ClassIndex?) {
             }
         } else {
             for (k in KEYWORDS) if (k.startsWith(word) && k != word) {
-                out += Suggestion(k, "ключевое слово", SuggestKind.KEYWORD, k)
+                out += Suggestion(k, tr("ключевое слово", "keyword"), SuggestKind.KEYWORD, k)
             }
         }
         return out
@@ -142,7 +143,6 @@ class Completer(private val index: ClassIndex?) {
         }
         var expr = text.substring(i + 1, dotPos).trim()
         if (expr.isEmpty()) return null
-
         val before = text.substring(0, i + 1).trimEnd()
         if (before.endsWith("new") && (before.length == 3 || !before[before.length - 4].isJavaIdentifierPart())) {
             expr = "new $expr"

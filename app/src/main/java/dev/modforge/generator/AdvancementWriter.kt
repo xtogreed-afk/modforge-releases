@@ -1,25 +1,25 @@
 package dev.modforge.generator
 
+import dev.modforge.tr
 import dev.modforge.data.Mc
 
 enum class AdvTrigger(val label: String, val targetLabel: String?, val allowTag: Boolean) {
-    INVENTORY("Получить предмет", "Предмет или #тег", true),
-    CONSUME("Съесть или выпить", "Предмет или #тег", true),
-    PLACED("Поставить блок", "Блок", false),
-    KILLED("Убить существо", "Существо", false),
-    TICK("Выдаётся сразу", null, false),
-    IMPOSSIBLE("Только командой или функцией", null, false),
+    INVENTORY(tr("Получить предмет", "Obtain item"), tr("Предмет или #тег", "Item or #tag"), true),
+    CONSUME(tr("Съесть или выпить", "Eat or drink"), tr("Предмет или #тег", "Item or #tag"), true),
+    PLACED(tr("Поставить блок", "Place block"), tr("Блок", "Block"), false),
+    KILLED(tr("Убить существо", "Kill entity"), tr("Существо", "Entity"), false),
+    TICK(tr("Выдаётся сразу", "Granted immediately"), null, false),
+    IMPOSSIBLE(tr("Только командой или функцией", "Only by command or function"), null, false),
 }
 
 enum class AdvFrame(val label: String, val id: String) {
-    TASK("Задача", "task"),
-    GOAL("Цель", "goal"),
-    CHALLENGE("Испытание", "challenge"),
+    TASK(tr("Задача", "Task"), "task"),
+    GOAL(tr("Цель", "Goal"), "goal"),
+    CHALLENGE(tr("Испытание", "Challenge"), "challenge"),
 }
 
 data class AdvDraft(
     val name: String,
-
     val parent: String = "",
     val trigger: AdvTrigger = AdvTrigger.INVENTORY,
     val target: String = "",
@@ -29,7 +29,6 @@ data class AdvDraft(
     val announce: Boolean = true,
     val hidden: Boolean = false,
     val experience: Int = 0,
-
     val background: String = "",
 )
 
@@ -41,7 +40,7 @@ object AdvancementWriter {
     const val DEFAULT_BACKGROUND = "minecraft:textures/gui/advancements/backgrounds/stone.png"
 
     fun checkName(name: String): String? =
-        if (NAME.matches(name)) null else "Имя: a-z, 0-9, _ (до 64 символов)"
+        if (NAME.matches(name)) null else tr("Имя: a-z, 0-9, _ (до 64 символов)", "Name: a-z, 0-9, _ (up to 64 characters)")
 
     fun dir(mc: String) = if (Mc.compare(mc, "1.21") >= 0) "advancement" else "advancements"
 
@@ -52,14 +51,14 @@ object AdvancementWriter {
 
     fun validate(d: AdvDraft): String? {
         checkName(d.name)?.let { return it }
-        RecipeWriter.checkId(d.icon, allowTag = false)?.let { return "Значок: $it" }
-        if (d.parent.isNotBlank()) RecipeWriter.checkId(d.parent, allowTag = false)?.let { return "Родитель: $it" }
+        RecipeWriter.checkId(d.icon, allowTag = false)?.let { return tr("Значок: $it", "Icon: $it") }
+        if (d.parent.isNotBlank()) RecipeWriter.checkId(d.parent, allowTag = false)?.let { return tr("Родитель: $it", "Parent: $it") }
         if (d.trigger.targetLabel != null) {
             RecipeWriter.checkId(d.target, allowTag = d.trigger.allowTag)?.let { return "${d.trigger.targetLabel}: $it" }
         }
-        if (d.experience !in 0..100000) return "Опыт от 0 до 100000"
+        if (d.experience !in 0..100000) return tr("Опыт от 0 до 100000", "XP from 0 to 100000")
         if (d.parent.isBlank() && d.background.isNotBlank() && !BG.matches(d.background.trim())) {
-            return "Фон: путь вида minecraft:textures/gui/advancements/backgrounds/stone.png"
+            return tr("Фон: путь вида minecraft:textures/gui/advancements/backgrounds/stone.png", "Background: a path like minecraft:textures/gui/advancements/backgrounds/stone.png")
         }
         return null
     }
@@ -154,8 +153,8 @@ object AdvancementWriter {
     }
 
     fun checkText(t: AdvText, label: String): String? {
-        LangWriter.checkText(t.title)?.let { return "$label, название: $it" }
-        LangWriter.checkText(t.description)?.let { return "$label, описание: $it" }
+        LangWriter.checkText(t.title)?.let { return tr("$label, название: $it", "$label, title: $it") }
+        LangWriter.checkText(t.description)?.let { return tr("$label, описание: $it", "$label, description: $it") }
         return null
     }
 
@@ -163,6 +162,6 @@ object AdvancementWriter {
         checkText(en, "en")?.let { return it }
         checkText(ru, "ru")?.let { return it }
         val ok = listOf(en, ru).any { it.title.isNotBlank() && it.description.isNotBlank() }
-        return if (ok) null else "Заполните название и описание хотя бы на одном языке"
+        return if (ok) null else tr("Заполните название и описание хотя бы на одном языке", "Fill in the title and description in at least one language")
     }
 }

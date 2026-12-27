@@ -1,11 +1,11 @@
 package dev.modforge.ui.project
 
+import androidx.compose.material.icons.rounded.Circle
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.shape.CircleShape
+import dev.modforge.tr
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import dev.modforge.ui.components.appear
-import dev.modforge.ui.components.pressScale
 import dev.modforge.ui.components.pulse
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -32,7 +32,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.MenuOpen
@@ -132,7 +131,9 @@ internal fun TabStrip(
     dirty: (String) -> Boolean,
     onSelect: (String) -> Unit,
     onClose: (String) -> Unit,
+    onCloseOthers: (String) -> Unit,
 ) {
+    var menu by remember { mutableStateOf<String?>(null) }
     LazyRow(
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -141,12 +142,12 @@ internal fun TabStrip(
             val name = rel.substringAfterLast('/')
             val sel = rel == active
             Surface(
-                shape = RoundedCornerShape(50),
+                shape = CircleShape,
                 color = animateColorAsState(
                     if (sel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh, label = "tab",
                 ).value,
                 contentColor = if (sel) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.animateItem().pressScale().animateContentSize().clip(RoundedCornerShape(50)).clickable { onSelect(rel) },
+                modifier = Modifier.animateItem().animateContentSize().clip(CircleShape).combinedClickable(onLongClick = { menu = rel }, onClick = { onSelect(rel) }),
             ) {
                 Row(Modifier.padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -155,13 +156,17 @@ internal fun TabStrip(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        name + if (dirty(rel)) " •" else "",
+                        name,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
+                        style = if (sel) MaterialTheme.typography.labelLargeEmphasized else MaterialTheme.typography.labelLarge,
                     )
-                    IconButton(onClick = { onClose(rel) }, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Rounded.Close, "Закрыть", Modifier.size(16.dp))
+                    IconButton(onClick = { onClose(rel) }, modifier = Modifier.size(48.dp)) {
+                        if (dirty(rel)) Icon(Icons.Rounded.Circle, tr("Не сохранён, закрыть", "Unsaved, close"), Modifier.size(10.dp))
+                        else Icon(Icons.Rounded.Close, tr("Закрыть", "Close"), Modifier.size(16.dp))
+                    }
+                    DropdownMenu(expanded = menu == rel, onDismissRequest = { menu = null }) {
+                        DropdownMenuItem(text = { Text(tr("Закрыть", "Close")) }, onClick = { menu = null; onClose(rel) })
+                        DropdownMenuItem(text = { Text(tr("Закрыть другие", "Close others")) }, onClick = { menu = null; onCloseOthers(rel) })
                     }
                 }
             }
@@ -185,18 +190,17 @@ internal fun Breadcrumbs(rel: String, hint: String, onHint: () -> Unit) {
                 )
                 Text(
                     p, maxLines = 1,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (i == shown.lastIndex) FontWeight.Bold else FontWeight.Normal,
+                    style = if (i == shown.lastIndex) MaterialTheme.typography.labelMediumEmphasized else MaterialTheme.typography.labelMedium,
                     color = if (i == shown.lastIndex) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
         Spacer(Modifier.width(8.dp))
         Surface(
-            shape = RoundedCornerShape(50),
+            shape = CircleShape,
             color = MaterialTheme.colorScheme.tertiaryContainer,
             contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-            modifier = Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onHint),
+            modifier = Modifier.clip(CircleShape).clickable(onClick = onHint),
         ) {
             Text(
                 hint, style = MaterialTheme.typography.labelSmall, maxLines = 1,
@@ -216,8 +220,8 @@ internal fun IndexBanner(text: String, onDownload: () -> Unit, onDismiss: () -> 
     ) {
         Row(Modifier.padding(start = 16.dp, top = 4.dp, bottom = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-            FilledTonalButton(onClick = onDownload) { Text("Скачать") }
-            IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, "Скрыть") }
+            FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onDownload) { Text(tr("Скачать", "Download")) }
+            IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, tr("Скрыть", "Hide")) }
         }
     }
 }
@@ -231,23 +235,23 @@ internal fun IdeEmptyState(modifier: Modifier, onOpenFile: () -> Unit, onNewFile
             }
         }
         Spacer(Modifier.height(16.dp))
-        Text("Файл не открыт", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(tr("Файл не открыт", "No file open"), style = MaterialTheme.typography.titleMediumEmphasized)
         Text(
-            "Выберите файл в дереве проекта",
+            tr("Выберите файл в дереве проекта", "Pick a file in the project tree"),
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(24.dp))
-        EmptyAction(Icons.Rounded.FolderOpen, "Открыть файл", onOpenFile)
-        EmptyAction(Icons.Rounded.Code, "Главный класс мода", onMain)
-        EmptyAction(Icons.AutoMirrored.Rounded.NoteAdd, "Новый файл", onNewFile)
+        EmptyAction(Icons.Rounded.FolderOpen, tr("Открыть файл", "Open file"), onOpenFile)
+        EmptyAction(Icons.Rounded.Code, tr("Главный класс мода", "Mod main class"), onMain)
+        EmptyAction(Icons.AutoMirrored.Rounded.NoteAdd, tr("Новый файл", "New file"), onNewFile)
     }
 }
 
 @Composable
 internal fun EmptyAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().appear().pressScale().clip(MaterialTheme.shapes.large).clickable(onClick = onClick).padding(horizontal = 24.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).clickable(onClick = onClick).padding(horizontal = 24.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
@@ -255,4 +259,3 @@ internal fun EmptyAction(icon: androidx.compose.ui.graphics.vector.ImageVector, 
         Text(label, style = MaterialTheme.typography.bodyLarge)
     }
 }
-

@@ -1,5 +1,6 @@
 package dev.modforge.ui.project
 
+import dev.modforge.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -89,7 +90,6 @@ fun PublishDialog(jar: File, modId: String, loaderId: String, mcVersion: String,
             settings.save("curseforge", modId, cfToken, cfProject)
             targets += PublishTarget("curseforge", cfToken.trim(), cfProject.trim())
         }
-
         modrinth = false
         curse = false
         val fabricApi = loaderId == "fabric" && runCatching {
@@ -106,66 +106,66 @@ fun PublishDialog(jar: File, modId: String, loaderId: String, mcVersion: String,
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Публикация мода") },
+        title = { Text(tr("Публикация мода", "Publish mod")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("$loaderId · Minecraft $mcVersion", style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(version, { version = it }, label = { Text("Версия мода") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(version, { version = it }, label = { Text(tr("Версия мода", "Mod version")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("release", "beta", "alpha").forEach { c ->
                         FilterChip(selected = channel == c, onClick = { channel = c }, label = { Text(c) })
                     }
                 }
-                OutlinedTextField(changelog, { changelog = it }, label = { Text("Что нового") }, minLines = 3, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(changelog, { changelog = it }, label = { Text(tr("Что нового", "What's new")) }, minLines = 3, modifier = Modifier.fillMaxWidth())
                 if (modrinth) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = createNew, onClick = { createNew = true }, label = { Text("Новый проект") })
-                    FilterChip(selected = !createNew, onClick = { createNew = false }, label = { Text("Уже есть") })
+                    FilterChip(selected = createNew, onClick = { createNew = true }, label = { Text(tr("Новый проект", "New project")) })
+                    FilterChip(selected = !createNew, onClick = { createNew = false }, label = { Text(tr("Уже есть", "Existing")) })
                 }
                 Site(
                     "Modrinth", modrinth, { modrinth = it },
                     if (createNew) slug else mrProject,
                     { if (createNew) slug = it else mrProject = it },
-                    if (createNew) "Адрес проекта (латиница)" else "Имя проекта из адреса или ID",
+                    if (createNew) tr("Адрес проекта (латиница)", "Project slug (Latin letters)") else tr("Имя проекта из адреса или ID", "Project slug from URL, or ID"),
                     mrToken, { mrToken = it },
                 )
                 if (modrinth && createNew) {
-                    OutlinedTextField(title, { title = it }, label = { Text("Название") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(summary, { summary = it }, label = { Text("Краткое описание (по-английски)") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(title, { title = it }, label = { Text(tr("Название", "Title")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(summary, { summary = it }, label = { Text(tr("Краткое описание (по-английски)", "Short description (in English)")) }, modifier = Modifier.fillMaxWidth())
                 }
-                Site("CurseForge", curse, { curse = it }, cfProject, { cfProject = it }, "Числовой Project ID", cfToken, { cfToken = it })
+                Site("CurseForge", curse, { curse = it }, cfProject, { cfProject = it }, tr("Числовой Project ID", "Numeric Project ID"), cfToken, { cfToken = it })
                 if (curse && cfProject.isBlank()) {
                     TextButton(onClick = { runCatching { uri.openUri("https://authors.curseforge.com/") } }) {
-                        Text("Создать проект на CurseForge")
+                        Text(tr("Создать проект на CurseForge", "Create project on CurseForge"))
                     }
                     Row {
-                        TextButton(onClick = { clipboard.setText(AnnotatedString(title)) }) { Text("Копировать название") }
-                        TextButton(onClick = { clipboard.setText(AnnotatedString(summary)) }) { Text("Копировать описание") }
+                        TextButton(onClick = { clipboard.setText(AnnotatedString(title)) }) { Text(tr("Копировать название", "Copy title")) }
+                        TextButton(onClick = { clipboard.setText(AnnotatedString(summary)) }) { Text(tr("Копировать описание", "Copy description")) }
                     }
-                    Text("Создайте проект на сайте, вернитесь и впишите его Project ID.", style = MaterialTheme.typography.bodySmall)
+                    Text(tr("Создайте проект на сайте, вернитесь и впишите его Project ID.", "Create the project on the site, then come back and enter its Project ID."), style = MaterialTheme.typography.bodySmall)
                 }
                 Text(
-                    "Modrinth: токен с правами «Create projects», «Read projects» и «Create versions» " +
-                        "(modrinth.com/settings/pats). CurseForge не даёт создавать проекты из приложений: " +
-                        "создайте на authors.curseforge.com и впишите ID. Токен: curseforge.com/account/api-tokens.",
+                    tr("Modrinth: токен с правами «Create projects», «Read projects» и «Create versions» ", "Modrinth: a token with “Create projects”, “Read projects” and “Create versions” scopes ") +
+                        tr("(modrinth.com/settings/pats). CurseForge не даёт создавать проекты из приложений: ", "(modrinth.com/settings/pats). CurseForge doesn't let apps create projects: ") +
+                        tr("создайте на authors.curseforge.com и впишите ID. Токен: curseforge.com/account/api-tokens.", "create it at authors.curseforge.com and enter the ID. Token: curseforge.com/account/api-tokens."),
                     style = MaterialTheme.typography.bodySmall,
                 )
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (ModPublisher.report.isNotBlank()) Text(ModPublisher.report.trim())
             }
         },
-        confirmButton = { TextButton(enabled = ready, onClick = { confirm = true }) { Text("Опубликовать") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Закрыть") } },
+        confirmButton = { TextButton(enabled = ready, onClick = { confirm = true }) { Text(tr("Опубликовать", "Publish")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Закрыть", "Close")) } },
     )
 
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },
-        title = { Text("Выложить версию $version?") },
+        title = { Text(tr("Выложить версию $version?", "Release version $version?")) },
         text = {
-            val sites = listOfNotNull("Modrinth".takeIf { modrinth }, "CurseForge".takeIf { curse }).joinToString(" и ")
-            Text("Файл ${jar.name.replace(Regex("^[0-9a-f]{7}-"), "")} уйдёт на $sites. Отменить отправку отсюда будет нельзя.")
+            val sites = listOfNotNull("Modrinth".takeIf { modrinth }, "CurseForge".takeIf { curse }).joinToString(tr(" и ", " and "))
+            Text(tr("Файл ${jar.name.replace(Regex("^[0-9a-f]{7}-"), "")} уйдёт на $sites. Отменить отправку отсюда будет нельзя.", "File ${jar.name.replace(Regex("^[0-9a-f]{7}-"), "")} will be uploaded to $sites. You can't cancel the upload from here."))
         },
-        confirmButton = { TextButton(onClick = ::send) { Text("Выложить") } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Отмена") } },
+        confirmButton = { TextButton(onClick = ::send) { Text(tr("Выложить", "Release")) } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text(tr("Отмена", "Cancel")) } },
     )
 }
 
@@ -182,7 +182,7 @@ private fun Site(
     if (on) {
         OutlinedTextField(project, onProject, label = { Text(hint) }, singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(
-            token, onToken, label = { Text("Токен") }, singleLine = true,
+            token, onToken, label = { Text(tr("Токен", "Token")) }, singleLine = true,
             visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
         )
     }

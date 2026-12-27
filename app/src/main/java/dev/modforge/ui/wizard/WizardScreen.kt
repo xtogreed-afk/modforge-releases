@@ -1,8 +1,14 @@
 package dev.modforge.ui.wizard
 
+import dev.modforge.ui.components.tourTarget
+import androidx.compose.runtime.key
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.material3.ButtonDefaults
+import dev.modforge.assetText
+import dev.modforge.tr
 import androidx.compose.foundation.layout.Box
-import dev.modforge.ui.components.appear
-import dev.modforge.ui.components.pressScale
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -63,12 +69,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -109,44 +117,49 @@ fun WizardScreen(onClose: () -> Unit, onOpenProject: (String) -> Unit, vm: Wizar
         s.exportMessage?.let { snackbar.showSnackbar(it); vm.messageShown() }
     }
     LaunchedEffect(s.failure) {
-        s.failure?.let { snackbar.showSnackbar("Ошибка: $it"); vm.dismissFailure() }
+        s.failure?.let { snackbar.showSnackbar(tr("Ошибка: $it", "Error: $it")); vm.dismissFailure() }
     }
 
     BackHandler(enabled = s.step == Step.Build) {   }
     BackHandler(enabled = vm.canGoBack()) { vm.back() }
 
     val title = when (s.step) {
-        Step.Loader -> "Загрузчик"
-        Step.Version -> "Версия"
-        Step.Details -> "Данные мода"
-        Step.Build -> "Создание"
-        Step.Done -> "Готово"
+        Step.Loader -> tr("Загрузчик", "Loader")
+        Step.Version -> tr("Версия", "Version")
+        Step.Details -> tr("Данные мода", "Mod details")
+        Step.Build -> tr("Создание", "Creating")
+        Step.Done -> tr("Готово", "Done")
     }
 
     Scaffold(
         topBar = {
+            Column {
             TopAppBar(
-                title = { Text(title, fontWeight = FontWeight.Bold) },
+                title = { Text(title) },
                 navigationIcon = {
                     IconButton(
                         enabled = s.step != Step.Build,
                         onClick = { if (vm.canGoBack()) vm.back() else onClose() },
-                    ) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Назад") }
+                    ) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr("Назад", "Back")) }
                 },
             )
+            if (s.step != Step.Build && s.step != Step.Done) {
+                WaveProgress((s.step.ordinal + 1) / 3f, Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+            }
+            }
         },
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             if (s.step != Step.Build && s.step != Step.Done) {
                 Surface(tonalElevation = 2.dp) {
-                    Row(
-                        Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        StepDots(current = s.step)
-                        Button(onClick = vm::next, enabled = vm.canContinue(s)) {
-                            Text(if (s.step == Step.Details) "Создать проект" else "Далее")
+                    key(s.step) {
+                        Button(
+                            shapes = ButtonDefaults.shapes(), onClick = vm::next, enabled = vm.canContinue(s),
+                            modifier = Modifier.navigationBarsPadding().imePadding().padding(16.dp)
+                                .fillMaxWidth().heightIn(min = ButtonDefaults.MediumContainerHeight)
+                                .tourTarget("wiz_${s.step.name}"),
+                        ) {
+                            Text(if (s.step == Step.Details) tr("Создать проект", "Create project") else tr("Далее", "Next"))
                         }
                     }
                 }
@@ -181,27 +194,20 @@ fun WizardScreen(onClose: () -> Unit, onOpenProject: (String) -> Unit, vm: Wizar
     if (s.overwriteAsked) {
         AlertDialog(
             onDismissRequest = vm::dismissOverwrite,
-            title = { Text("Проект уже существует") },
-            text = { Text("Проект «${s.modId}» уже создан. Перезаписать его? Все изменения в нём будут потеряны.") },
-            confirmButton = { TextButton(onClick = vm::confirmOverwrite) { Text("Перезаписать") } },
-            dismissButton = { TextButton(onClick = vm::dismissOverwrite) { Text("Отмена") } },
+            title = { Text(tr("Проект уже существует", "Project already exists")) },
+            text = { Text(tr("Проект «${s.modId}» уже создан. Перезаписать его? Все изменения в нём будут потеряны.", "Project “${s.modId}” already exists. Overwrite it? All changes in it will be lost.")) },
+            confirmButton = { TextButton(onClick = vm::confirmOverwrite) { Text(tr("Перезаписать", "Overwrite")) } },
+            dismissButton = { TextButton(onClick = vm::dismissOverwrite) { Text(tr("Отмена", "Cancel")) } },
         )
     }
 }
 
 @Composable
-private fun StepDots(current: Step) {
-    val steps = listOf(Step.Loader, Step.Version, Step.Details)
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        steps.forEach { st ->
-            val active = st == current
-            Surface(
-                shape = MaterialTheme.shapes.extraLarge,
-                color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                modifier = Modifier.height(8.dp).width(if (active) 28.dp else 8.dp),
-            ) {}
-        }
-    }
+private fun choiceShape(selected: Boolean): RoundedCornerShape {
+    val corner by animateDpAsState(
+        if (selected) 40.dp else 16.dp, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "choiceShape",
+    )
+    return RoundedCornerShape(corner.coerceAtLeast(0.dp))
 }
 
 @Composable
@@ -213,14 +219,13 @@ private fun LoaderStep(vm: WizardViewModel, s: WizardState) {
     ) {
         item {
             Text(
-                "Для какого загрузчика пишем мод?",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
+                tr("Для какого загрузчика пишем мод?", "Which loader is the mod for?"),
+                style = MaterialTheme.typography.headlineSmallEmphasized,
             )
             Spacer(Modifier.height(4.dp))
         }
         items(vm.loaders, key = { it.id }) { l ->
-            Box(Modifier.animateItem().appear(1).pressScale()) { LoaderCard(l, selected = s.loaderId == l.id) { vm.pickLoader(l.id) } }
+            Box(Modifier.animateItem()) { LoaderCard(l, selected = s.loaderId == l.id) { vm.pickLoader(l.id) } }
         }
     }
 }
@@ -234,10 +239,10 @@ private fun LoaderCard(l: LoaderDef, selected: Boolean, onClick: () -> Unit) {
         onClick = onClick,
         colors = CardDefaults.cardColors(containerColor = container, contentColor = onContainer),
         border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
-        shape = MaterialTheme.shapes.extraLarge,
+        shape = choiceShape(selected),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(24.dp), verticalAlignment = Alignment.CenterVertically) {
             ShapeBadge(
                 icon = loaderIcon(l.id),
                 container = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer,
@@ -247,11 +252,11 @@ private fun LoaderCard(l: LoaderDef, selected: Boolean, onClick: () -> Unit) {
             )
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
-                Text(l.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text(l.tagline, style = MaterialTheme.typography.bodyMedium)
+                Text(l.name, style = MaterialTheme.typography.titleLargeEmphasized)
+                Text(assetText(l.tagline), style = MaterialTheme.typography.bodyMedium)
                 Text(
                     "MC: " + l.entries.take(4).joinToString(" · ") { it.mc } +
-                        if (l.entries.size > 4) " · ещё ${l.entries.size - 4}" else "",
+                        if (l.entries.size > 4) tr(" · ещё ${l.entries.size - 4}", " · ${l.entries.size - 4} more") else "",
                     style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.padding(top = 6.dp),
                 )
@@ -267,110 +272,129 @@ private fun VersionStep(vm: WizardViewModel, s: WizardState) {
     val loader = vm.loader(s) ?: return
     val entry = vm.entry(s)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        Text("Версия Minecraft", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(tr("Версия Minecraft", "Minecraft version"), style = MaterialTheme.typography.headlineSmallEmphasized)
         Spacer(Modifier.height(12.dp))
         var showAll by remember { mutableStateOf(false) }
         val shown = if (showAll) loader.entries else loader.entries.take(8).let { top ->
-
             val sel = loader.entries.firstOrNull { it.mc == s.mcVersion }
             if (sel != null && sel !in top) top + sel else top
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             shown.forEach { e ->
-                ToggleButton(checked = e.mc == s.mcVersion, onCheckedChange = { vm.pickVersion(e.mc) }) {
-                    Text(e.mc)
+                val selected = e.mc == s.mcVersion
+                Surface(
+                    selected = selected, onClick = { vm.pickVersion(e.mc) }, shape = choiceShape(selected),
+                    color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.width(104.dp).height(72.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(e.mc, style = if (selected) MaterialTheme.typography.titleMediumEmphasized else MaterialTheme.typography.titleMedium)
+                    }
                 }
             }
             if (loader.entries.size > 8) {
                 TextButton(onClick = { showAll = !showAll }) {
-                    Text(if (showAll) "Свернуть" else "Ещё ${loader.entries.size - shown.size}")
+                    Text(if (showAll) tr("Свернуть", "Show less") else tr("Ещё ${loader.entries.size - shown.size}", "${loader.entries.size - shown.size} more"))
                 }
             }
         }
-        Text(
-            if (vm.sourceIsLive()) "Список загружен из интернета" else "Список из встроенного снимка — обновите на главном экране",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 8.dp),
-        )
-
         if (entry != null) {
-            Spacer(Modifier.height(24.dp))
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Download, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Официальный MDK", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        Text(
-                            if (s.useMdk) "Берём шаблон авторов загрузчика: версии зависимостей всегда актуальны. " +
-                                "Нужен интернет; без него — сохранённая копия или встроенный шаблон."
-                            else "Только встроенный шаблон: работает без интернета, но версии могут отставать.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        )
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Switch(checked = s.useMdk, onCheckedChange = vm::setUseMdk)
-                }
-            }
-
-            if (entry.mappings.size > 1) {
-                Spacer(Modifier.height(24.dp))
-                Text("Маппинги", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                if (s.useMdk) {
-                    Text(
-                        "С официальным MDK маппинги задаёт сам MDK; выбор действует для встроенного шаблона.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Spacer(Modifier.height(8.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    entry.mappings.forEach { m ->
-                        FilterChip(selected = m.id == s.mappingId, onClick = { vm.pickMapping(m.id) }, label = { Text(m.name) })
-                    }
-                }
-            }
-
             entry.note?.let {
                 Spacer(Modifier.height(16.dp))
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
                     Row(Modifier.padding(16.dp)) {
                         Icon(Icons.Rounded.Info, null, tint = MaterialTheme.colorScheme.onErrorContainer)
                         Spacer(Modifier.width(12.dp))
-                        Text(it, color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodyMedium)
+                        Text(assetText(it), color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }
 
-            Spacer(Modifier.height(24.dp))
-            Text("Подставится автоматически", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(8.dp))
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SpecRow("Java", entry.java.toString())
-                    val shown = listOf(
-                        "loader_version" to "Загрузчик",
-                        "fabric_version" to "Fabric API",
-                        "qfapi_version" to "QFAPI",
-                        "forge_version" to "Forge",
-                        "neo_version" to "NeoForge",
-                        "yarn_mappings" to "Yarn",
-                        "quilt_mappings" to "Quilt Mappings",
-                        "gradle_version" to "Gradle",
-                    )
-                    shown.forEach { (k, label) -> entry.vars[k]?.let { SpecRow(label, it) } }
-                    SpecRow("Метаданные", loader.metadataFile)
+            Spacer(Modifier.height(16.dp))
+            var advanced by rememberSaveable { mutableStateOf(false) }
+            AdvancedToggle(advanced) { advanced = !advanced }
+            if (advanced) {
+                Spacer(Modifier.height(24.dp))
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Download, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(tr("Официальный MDK", "Official MDK"), style = MaterialTheme.typography.titleSmallEmphasized)
+                            Text(
+                                if (s.useMdk) tr("Берём шаблон авторов загрузчика: версии зависимостей всегда актуальны. ", "Uses the loader authors' template, so dependency versions are always current. ") +
+                                    tr("Нужен интернет; без него — сохранённая копия или встроенный шаблон.", "Needs internet; without it, a saved copy or the built-in template is used.")
+                                else tr("Только встроенный шаблон: работает без интернета, но версии могут отставать.", "Built-in template only: works offline, but versions may be outdated."),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Switch(checked = s.useMdk, onCheckedChange = vm::setUseMdk)
+                    }
                 }
+
+                if (entry.mappings.size > 1) {
+                    Spacer(Modifier.height(24.dp))
+                    Text(tr("Маппинги", "Mappings"), style = MaterialTheme.typography.titleMediumEmphasized)
+                    if (s.useMdk) {
+                        Text(
+                            tr("С официальным MDK маппинги задаёт сам MDK; выбор действует для встроенного шаблона.", "With the official MDK, mappings are set by the MDK; this choice applies to the built-in template."),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        entry.mappings.forEach { m ->
+                            FilterChip(selected = m.id == s.mappingId, onClick = { vm.pickMapping(m.id) }, label = { Text(m.name) })
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(24.dp))
+                Text(tr("Подставится автоматически", "Filled in automatically"), style = MaterialTheme.typography.titleMediumEmphasized)
+                Spacer(Modifier.height(8.dp))
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SpecRow("Java", entry.java.toString())
+                        val shown = listOf(
+                            "loader_version" to tr("Загрузчик", "Loader"),
+                            "fabric_version" to "Fabric API",
+                            "qfapi_version" to "QFAPI",
+                            "forge_version" to "Forge",
+                            "neo_version" to "NeoForge",
+                            "yarn_mappings" to "Yarn",
+                            "quilt_mappings" to "Quilt Mappings",
+                            "gradle_version" to "Gradle",
+                        )
+                        shown.forEach { (k, label) -> entry.vars[k]?.let { SpecRow(label, it) } }
+                        SpecRow(tr("Метаданные", "Metadata"), loader.metadataFile)
+                    }
+                }
+                Text(
+                    if (vm.sourceIsLive()) tr("Список загружен из интернета", "List loaded from the internet") else tr("Список из встроенного снимка — обновите на главном экране", "List from the built-in snapshot — refresh on the home screen"),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun AdvancedToggle(open: Boolean, onToggle: () -> Unit) {
+    TextButton(onClick = onToggle) {
+        Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
+        Spacer(Modifier.width(8.dp))
+        Text(tr("Дополнительно", "Advanced"))
     }
 }
 
@@ -390,20 +414,26 @@ private fun DetailsStep(vm: WizardViewModel, s: WizardState) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Расскажите о моде", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(tr("Расскажите о моде", "Tell us about your mod"), style = MaterialTheme.typography.headlineSmallEmphasized)
 
-        Field("Название", s.name, vm::setName, e.name.takeIf { show || s.name.isNotEmpty() },
+        Field(tr("Название", "Name"), s.name, vm::setName, e.name.takeIf { show || s.name.isNotEmpty() },
             caps = KeyboardCapitalization.Words)
-        Field("ID мода", s.modId, vm::setId, e.id.takeIf { show || s.idTouched },
-            hint = "Только a–z, 0–9, _")
-        Field("Автор", s.author, vm::setAuthor, e.author.takeIf { show || s.author.isNotEmpty() },
+        Field(tr("Автор", "Author"), s.author, vm::setAuthor, e.author.takeIf { show || s.author.isNotEmpty() },
             caps = KeyboardCapitalization.Words)
-        Field("Пакет Java", s.pkg, vm::setPkg, e.pkg.takeIf { show || s.pkgTouched }, hint = "com.example.mymod")
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Field("Версия", s.version, vm::setVersion, e.version, Modifier.weight(1f))
-            Field("Лицензия", s.license, vm::setLicense, e.license, Modifier.weight(1f))
+
+        var advanced by rememberSaveable { mutableStateOf(false) }
+        val hiddenError = show && listOf(e.id, e.pkg, e.version, e.license, e.description).any { it != null }
+        LaunchedEffect(hiddenError) { if (hiddenError) advanced = true }
+        AdvancedToggle(advanced) { advanced = !advanced }
+        if (advanced) {
+            Field(tr("ID мода", "Mod ID"), s.modId, vm::setId, e.id.takeIf { show || s.idTouched }, hint = tr("Только a–z, 0–9, _", "Only a–z, 0–9, _"))
+            Field(tr("Пакет Java", "Java package"), s.pkg, vm::setPkg, e.pkg.takeIf { show || s.pkgTouched }, hint = "com.example.mymod")
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Field(tr("Версия", "Version"), s.version, vm::setVersion, e.version, Modifier.weight(1f))
+                Field(tr("Лицензия", "License"), s.license, vm::setLicense, e.license, Modifier.weight(1f))
+            }
+            Field(tr("Описание", "Description"), s.description, vm::setDescription, e.description, singleLine = false)
         }
-        Field("Описание", s.description, vm::setDescription, e.description, singleLine = false)
         Spacer(Modifier.height(8.dp))
     }
 }
@@ -440,7 +470,7 @@ private fun BuildStep(progress: Float, file: String) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Собираю скелет проекта", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(tr("Собираю скелет проекта", "Building the project skeleton"), style = MaterialTheme.typography.headlineSmallEmphasized)
         Spacer(Modifier.height(24.dp))
         WaveProgress(progress)
         Spacer(Modifier.height(16.dp))
@@ -464,9 +494,9 @@ private fun DoneStep(s: WizardState, onSave: () -> Unit, onFinish: () -> Unit) {
             )
             Spacer(Modifier.width(16.dp))
             Column {
-                Text(s.name.trim(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(s.name.trim(), style = MaterialTheme.typography.titleLargeEmphasized)
                 Text(
-                    "${s.fileCount} файлов · ${s.loaderId} ${s.mcVersion}",
+                    tr("${s.fileCount} файлов · ${s.loaderId} ${s.mcVersion}", "${s.fileCount} files · ${s.loaderId} ${s.mcVersion}"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -514,12 +544,12 @@ private fun DoneStep(s: WizardState, onSave: () -> Unit, onFinish: () -> Unit) {
         }
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.navigationBarsPadding()) {
-            FilledTonalButton(onClick = onSave, modifier = Modifier.weight(1f)) {
+            FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onSave, modifier = Modifier.weight(1f)) {
                 Icon(Icons.Rounded.Download, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Сохранить .zip")
+                Text(tr("Сохранить .zip", "Save .zip"))
             }
-            Button(onClick = onFinish, modifier = Modifier.weight(1f)) { Text("Открыть в редакторе") }
+            Button(shapes = ButtonDefaults.shapes(), onClick = onFinish, modifier = Modifier.weight(1f).tourTarget("wiz_finish")) { Text(tr("Открыть мод", "Open mod")) }
         }
     }
 }

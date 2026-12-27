@@ -1,5 +1,6 @@
 package dev.modforge.build
 
+import dev.modforge.tr
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -18,9 +19,8 @@ class BuildUiState : BuildListener {
     var error by mutableStateOf<String?>(null)
     var startedAt by mutableLongStateOf(0L)
     var endedAt by mutableLongStateOf(0L)
-
     var savePrompted by mutableStateOf(false)
-
+    var savedTo by mutableStateOf<String?>(null)
     var celebrated by mutableStateOf(false)
     var progress by mutableFloatStateOf(0f)
         private set
@@ -72,6 +72,7 @@ class BuildUiState : BuildListener {
         startedAt = 0L
         endedAt = 0L
         savePrompted = false
+        savedTo = null
         celebrated = false
     }
 
@@ -90,5 +91,5 @@ fun formatElapsed(ms: Long): String {
 }
 
 fun formatSize(bytes: Long): String =
-    if (bytes >= 1_048_576L) "%.1f МБ".format(bytes / 1_048_576.0)
-    else "%d КБ".format(maxOf(1L, bytes / 1024))
+    if (bytes >= 1_048_576L) tr("%.1f МБ", "%.1f MB").format(bytes / 1_048_576.0)
+    else tr("%d КБ", "%d KB").format(maxOf(1L, bytes / 1024))

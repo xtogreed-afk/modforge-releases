@@ -1,5 +1,6 @@
 package dev.modforge.ui.project
 
+import dev.modforge.tr
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -52,12 +53,12 @@ fun PreBuildProblemsDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Найдены проблемы: $all") },
+        title = { Text(tr("Найдены проблемы: $all", "Problems found: $all")) },
         text = {
             Column {
                 Text(
-                    (if (errors > 0) "Ошибок: $errors. " else "") +
-                        "Сборка на GitHub с такими ошибками почти наверняка упадёт. Нажмите на пункт, чтобы перейти к месту.",
+                    (if (errors > 0) tr("Ошибок: $errors. ", "Errors: $errors. ") else "") +
+                        tr("Сборка на GitHub с такими ошибками почти наверняка упадёт. Нажмите на пункт, чтобы перейти к месту.", "A GitHub build will almost certainly fail with these errors. Tap an item to jump to it."),
                     style = MaterialTheme.typography.bodySmall,
                 )
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp).padding(top = 8.dp)) {
@@ -81,12 +82,12 @@ fun PreBuildProblemsDialog(
                         }
                     }
                     if (all > 100) item {
-                        Text("…и ещё ${all - 100}", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 8.dp))
+                        Text(tr("…и ещё ${all - 100}", "…and ${all - 100} more"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 8.dp))
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Исправить") } },
-        dismissButton = { TextButton(onClick = onBuildAnyway) { Text("Всё равно собрать") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Исправить", "Fix")) } },
+        dismissButton = { TextButton(onClick = onBuildAnyway) { Text(tr("Всё равно собрать", "Build anyway")) } },
     )
 }

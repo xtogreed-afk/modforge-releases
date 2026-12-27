@@ -1,5 +1,10 @@
 package dev.modforge.ui.project
 
+import dev.modforge.ui.components.MfDraft
+import dev.modforge.ui.components.MfBottomAction
+import androidx.compose.foundation.layout.fillMaxSize
+import dev.modforge.ui.components.MfScreen
+import dev.modforge.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -8,7 +13,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
@@ -67,7 +71,7 @@ private fun PresetCode(text: String) {
         fontSize = 12.sp,
         lineHeight = 16.sp,
         modifier = Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(MaterialTheme.shapes.small)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .padding(10.dp),
     )
@@ -92,7 +96,6 @@ fun PresetDialog(
     loaderId: String,
     mainClassPath: String?,
     registered: List<String>,
-
     blocks: List<String>,
     fileExists: (String) -> Boolean,
     onDismiss: () -> Unit,
@@ -148,8 +151,8 @@ fun PresetDialog(
         val n = RecipeWriter.normalize(base)
         val ns = n.substringBefore(':')
         when {
-            ns != "minecraft" && ns != modId -> "Основа: только блок игры (minecraft:...) или блок этого мода ($modId:...)"
-            kind == PresetKind.STAIRS && ns == modId && n.substringAfter(':') !in blocks -> "Основа «${n.substringAfter(':')}» не зарегистрирована в коде"
+            ns != "minecraft" && ns != modId -> tr("Основа: только блок игры (minecraft:...) или блок этого мода ($modId:...)", "Base must be a vanilla block (minecraft:...) or a block from this mod ($modId:...)")
+            kind == PresetKind.STAIRS && ns == modId && n.substringAfter(':') !in blocks -> tr("Основа «${n.substringAfter(':')}» не зарегистрирована в коде", "Base “${n.substringAfter(':')}” isn't registered in code")
             else -> null
         }
     } else null
@@ -161,24 +164,24 @@ fun PresetDialog(
     val existing = plan?.files?.map { it.path }?.filter(fileExists).orEmpty()
 
     val problem: String? = when {
-        !RegistryWriter.supports(loaderId) -> "Этот загрузчик пока не поддержан"
-        mainClassPath == null -> "Не найден главный класс мода"
-        name.isEmpty() -> "Укажите имя"
-        name.trim() in registered -> "«${name.trim()}» уже зарегистрирован"
-        !numbersOk -> "Числа: целые (насыщение с точкой)"
+        !RegistryWriter.supports(loaderId) -> tr("Этот загрузчик пока не поддержан", "This loader isn't supported yet")
+        mainClassPath == null -> tr("Не найден главный класс мода", "Mod main class not found")
+        name.isEmpty() -> tr("Укажите имя", "Enter a name")
+        name.trim() in registered -> tr("«${name.trim()}» уже зарегистрирован", "“${name.trim()}” is already registered")
+        !numbersOk -> tr("Числа: целые (насыщение с точкой)", "Use whole numbers (saturation may be decimal)")
         baseProblem != null -> baseProblem
         validation != null -> validation
-        existing.isNotEmpty() -> "Файл уже есть: ${existing.first()}"
+        existing.isNotEmpty() -> tr("Файл уже есть: ${existing.first()}", "File already exists: ${existing.first()}")
         else -> null
     } ?: LangWriter.checkRequest(langRequest)
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        ToolSurface(onDismiss) {
+        MfScreen(tr("Готовые заготовки", "Presets"), onDismiss, subtitle = tr("Предмет или блок целиком", "A complete item or block")) { insets ->
+            MfDraft(kind, name, base, drop, dropMin, dropMax, vein, veins, minY, maxY, nutrition, saturation, alwaysEdible, en, ru)
             Column(
-                Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+                Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text("Готовые заготовки", style = MaterialTheme.typography.titleLarge)
 
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PresetKind.values().forEach { k ->
@@ -190,8 +193,8 @@ fun PresetDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it; error = null },
-                    label = { Text("Имя (id без namespace)") },
-                    supportingText = { Text("$modId:${name.ifEmpty { "<имя>" }}") },
+                    label = { Text(tr("Имя (id без namespace)", "Name (id without namespace)")) },
+                    supportingText = { Text(tr("$modId:${name.ifEmpty { "<имя>" }}", "$modId:${name.ifEmpty { "<name>" }}")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -200,7 +203,7 @@ fun PresetDialog(
                     PresetKind.ORE -> {
                         OutlinedTextField(
                             value = drop, onValueChange = { drop = it; error = null },
-                            label = { Text("Что выпадает") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                            label = { Text(tr("Что выпадает", "Drops")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                         )
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             COMMON_DROPS.forEach { id ->
@@ -208,23 +211,23 @@ fun PresetDialog(
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            NumberField(dropMin, "Мин.", modifier = Modifier.weight(1f)) { dropMin = it; error = null }
-                            NumberField(dropMax, "Макс.", modifier = Modifier.weight(1f)) { dropMax = it; error = null }
+                            NumberField(dropMin, tr("Мин.", "Min"), modifier = Modifier.weight(1f)) { dropMin = it; error = null }
+                            NumberField(dropMax, tr("Макс.", "Max"), modifier = Modifier.weight(1f)) { dropMax = it; error = null }
                         }
-                        Text("Генерация в мире", style = MaterialTheme.typography.labelLarge)
+                        Text(tr("Генерация в мире", "World generation"), style = MaterialTheme.typography.labelLarge)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            NumberField(vein, "Размер жилы", modifier = Modifier.weight(1f)) { vein = it; error = null }
-                            NumberField(veins, "Жил на чанк", modifier = Modifier.weight(1f)) { veins = it; error = null }
+                            NumberField(vein, tr("Размер жилы", "Vein size"), modifier = Modifier.weight(1f)) { vein = it; error = null }
+                            NumberField(veins, tr("Жил на чанк", "Veins per chunk"), modifier = Modifier.weight(1f)) { veins = it; error = null }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            NumberField(minY, "Высота от", modifier = Modifier.weight(1f)) { minY = it; error = null }
-                            NumberField(maxY, "Высота до", modifier = Modifier.weight(1f)) { maxY = it; error = null }
+                            NumberField(minY, tr("Высота от", "Min height"), modifier = Modifier.weight(1f)) { minY = it; error = null }
+                            NumberField(maxY, tr("Высота до", "Max height"), modifier = Modifier.weight(1f)) { maxY = it; error = null }
                         }
                     }
                     PresetKind.SLAB, PresetKind.STAIRS -> {
                         OutlinedTextField(
                             value = base, onValueChange = { base = it; error = null },
-                            label = { Text("Блок-основа (рецепт и текстура)") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                            label = { Text(tr("Блок-основа (рецепт и текстура)", "Base block (recipe and texture)")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                         )
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             COMMON_BASES.forEach { id ->
@@ -237,32 +240,32 @@ fun PresetDialog(
                     }
                     PresetKind.FOOD -> {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            NumberField(nutrition, "Сытность 0–20", modifier = Modifier.weight(1f)) { nutrition = it; error = null }
-                            NumberField(saturation, "Насыщение", decimal = true, modifier = Modifier.weight(1f)) { saturation = it; error = null }
+                            NumberField(nutrition, tr("Сытность 0–20", "Nutrition 0–20"), modifier = Modifier.weight(1f)) { nutrition = it; error = null }
+                            NumberField(saturation, tr("Насыщение", "Saturation"), decimal = true, modifier = Modifier.weight(1f)) { saturation = it; error = null }
                         }
-                        PresetCheck(alwaysEdible, "Можно есть при полной сытости") { alwaysEdible = it; error = null }
+                        PresetCheck(alwaysEdible, tr("Можно есть при полной сытости", "Can be eaten when full")) { alwaysEdible = it; error = null }
                     }
                 }
 
                 LangFields(en, ru, { en = it; error = null }, { ru = it; error = null })
 
                 if (plan != null && mainClassPath != null) {
-                    Text("Будет создано", style = MaterialTheme.typography.labelLarge)
+                    Text(tr("Будет создано", "Will be created"), style = MaterialTheme.typography.labelLarge)
                     val reg = plan.reg
                     PresetCode(
                         buildString {
-                            append("код      ").append(RegistryWriter.path(mainClassPath, reg.kind).substringAfterLast('/')).append('\n')
+                            append(tr("код      ", "code     ")).append(RegistryWriter.path(mainClassPath, reg.kind).substringAfterLast('/')).append('\n')
                             if (plan.oreGen != null && WorldGenWriter.usesJavaHook(loaderId)) {
-                                append("код      ").append(WorldGenWriter.CLASS).append(".java\n")
+                                append(tr("код      ", "code     ")).append(WorldGenWriter.CLASS).append(".java\n")
                             }
-                            plan.files.forEach { append("файл     ").append(it.path.removePrefix("src/main/resources/")).append('\n') }
+                            plan.files.forEach { append(tr("файл     ", "file     ")).append(it.path.removePrefix("src/main/resources/")).append('\n') }
                         }.trimEnd(),
                     )
                     if (reg.blockClass == BlockClass.STAIRS) {
-                        Text("Лестница строится из блока ${reg.baseBlock}.", style = MaterialTheme.typography.bodySmall)
+                        Text(tr("Лестница строится из блока ${reg.baseBlock}.", "Stairs are built from ${reg.baseBlock}."), style = MaterialTheme.typography.bodySmall)
                     }
                     if (plan.needsTexture.isNotEmpty()) {
-                        Text("Нарисуйте текстуру (Редактор текстур):", style = MaterialTheme.typography.labelLarge)
+                        Text(tr("Нарисуйте текстуру (Редактор текстур):", "Draw a texture (Texture editor):"), style = MaterialTheme.typography.labelLarge)
                         PresetCode(plan.needsTexture.joinToString("\n") { it.removePrefix("src/main/resources/") })
                     }
                     plan.notes.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
@@ -273,13 +276,7 @@ fun PresetDialog(
                     Text(shown, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
 
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text("Отмена") }
-                    TextButton(
-                        enabled = problem == null,
-                        onClick = { error = onCreate(draft, if (en.isBlank() && ru.isBlank()) null else langRequest) },
-                    ) { Text("Создать") }
-                }
+                MfBottomAction(tr("Создать", "Create"), enabled = problem == null) { error = onCreate(draft, if (en.isBlank() && ru.isBlank()) null else langRequest) }
             }
         }
     }

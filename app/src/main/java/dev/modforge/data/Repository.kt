@@ -1,7 +1,15 @@
 package dev.modforge.data
 
+import dev.modforge.tr
+import dev.modforge.Stats
+import dev.modforge.editor.writeTextSafe
 import android.app.Application
 import dev.modforge.editor.AutoBackup
+import dev.modforge.editor.Trash
+import dev.modforge.build.BuildController
+import dev.modforge.build.GitHubBackup
+import dev.modforge.build.PendingBuild
+import dev.modforge.build.SyncSnapshot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import dev.modforge.generator.ProjectConfig
@@ -20,6 +28,7 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.io.IOException
 import java.io.OutputStream
 
 class Repository(private val app: Application) {
@@ -54,10 +63,10 @@ class Repository(private val app: Application) {
         try {
             val result = projectSource.generate(cfg, loader, entry, mapping, projectDir(cfg.modId), useMdk, onProgress)
             downloaded = result.source == Source.MDK_NETWORK
+            Stats.event(app, "project_created", "loader" to loader.id, "mc_version" to entry.mc)
             return result
         } finally {
-
-            if (downloaded) Notifications.mdkDone(app, "Скачан MDK ${loader.name} ${entry.mc}")
+            if (downloaded) Notifications.mdkDone(app, tr("Скачан MDK ${loader.name} ${entry.mc}", "MDK downloaded: ${loader.name} ${entry.mc}"))
             else if (useMdk) Notifications.mdkCancel(app)
         }
     }
@@ -82,8 +91,8 @@ class Repository(private val app: Application) {
             val got = mdkFetcher.fetch(loader.id, entry.mc, urls, ArrayList())
             if (got != null && got.origin == MdkFetcher.Origin.NETWORK) ok++ else failed++
         }
-        onProgress(jobs.size, jobs.size, "Готово")
-        Notifications.mdkDone(app, if (failed == 0) "Скачано: $ok" else "Скачано $ok, не удалось $failed")
+        onProgress(jobs.size, jobs.size, tr("Готово", "Done"))
+        Notifications.mdkDone(app, if (failed == 0) tr("Скачано: $ok", "Downloaded: $ok") else tr("Скачано $ok, не удалось $failed", "Downloaded $ok, failed $failed"))
         return PrefetchResult(ok, failed)
     }
 
@@ -99,7 +108,10 @@ class Repository(private val app: Application) {
 
     private fun loadMatrix(): VersionMatrix {
         val cached = runCatching { json.decodeFromString<VersionMatrix>(cacheFile.readText(Charsets.UTF_8)) }.getOrNull()
-        return if (cached != null && cached.schema == bundled.schema && cached.loaders.isNotEmpty()) cached else bundled
+        if (cached == null || cached.schema != bundled.schema) return bundled
+        val known = bundled.loaders.map { it.id }.toSet()
+        val loaders = cached.loaders.filter { it.id in known }
+        return if (loaders.isNotEmpty()) cached.copy(loaders = loaders) else bundled
     }
 
     suspend fun refreshVersions(): LiveVersions.Result {
@@ -109,7 +121,7 @@ class Repository(private val app: Application) {
             return LiveVersions.Result(matrix, listOf(e.message ?: e.toString()))
         }
         if (result.matrix.source == "live") {
-            runCatching { cacheFile.writeText(json.encodeToString(result.matrix), Charsets.UTF_8) }
+            runCatching { cacheFile.writeTextSafe(json.encodeToString(result.matrix)) }
             _matrix.value = result.matrix
             Notifications.onMatrix(app, result.matrix)
         }
@@ -123,9 +135,24 @@ class Repository(private val app: Application) {
 
     fun projectExists(modId: String) = projectDir(modId).isDirectory
 
+    fun deleteProjects(ids: List<String>) {
+        if (BuildController.running && BuildController.modId in ids) {
+            throw IOException(tr("идёт сборка ${BuildController.modId}, дождитесь конца", "${BuildController.modId} is building, wait for it to finish"))
+        }
+        AutoBackup.beforeOverwrite(app)
+        val pending = PendingBuild.file(app.filesDir)
+        if (PendingBuild.load(pending)?.modId in ids) pending.delete()
+        ids.forEach { id ->
+            if (!projectDir(id).deleteRecursively()) throw IOException(tr("не удалось удалить $id", "couldn't delete $id"))
+            Trash.of(app.filesDir, id).clear()
+            SyncSnapshot.file(app.filesDir, id).delete()
+            GitHubBackup.forget(app, id)
+        }
+    }
+
     fun saveMeta(meta: ProjectMeta) {
         File(projectDir(meta.config.modId), ZipExporter.META_FILE)
-            .writeText(json.encodeToString(meta), Charsets.UTF_8)
+            .writeTextSafe(json.encodeToString(meta))
     }
 
     fun loadMeta(modId: String): ProjectMeta? = runCatching {

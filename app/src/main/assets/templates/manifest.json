@@ -39,13 +39,6 @@
       { "from": "neoforge/gradle.properties.tpl", "to": "gradle.properties" },
       { "from": "neoforge/neoforge.mods.toml.tpl", "to": "src/main/resources/META-INF/{{neo_meta}}" },
       { "from": "neoforge/Main.java.tpl", "to": "src/main/java/{{package_path}}/{{class_name}}.java" }
-    ],
-    "quilt": [
-      { "from": "quilt/build.gradle.tpl", "to": "build.gradle" },
-      { "from": "quilt/settings.gradle.tpl", "to": "settings.gradle" },
-      { "from": "quilt/gradle.properties.tpl", "to": "gradle.properties" },
-      { "from": "quilt/quilt.mod.json.tpl", "to": "src/main/resources/quilt.mod.json" },
-      { "from": "quilt/Main.java.tpl", "to": "src/main/java/{{package_path}}/{{class_name}}.java" }
     ]
   }
 }

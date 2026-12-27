@@ -1,5 +1,6 @@
 package dev.modforge.launcher
 
+import dev.modforge.tr
 import rikka.shizuku.Shizuku
 import java.io.File
 import java.io.IOException
@@ -13,7 +14,7 @@ class ShizukuFiles {
         val root = ZalithLayout.DATA_ROOT
         val ok = (path == root || path.startsWith("$root/")) &&
             path.split('/').none { it == ".." || it == "." } && '\u0000' !in path
-        if (!ok) throw IOException("Путь вне Android/data: $path")
+        if (!ok) throw IOException(tr("Путь вне Android/data: $path", "Path is outside Android/data: $path"))
         return path
     }
 
@@ -77,18 +78,18 @@ class ShizukuFiles {
 
     fun mkdirs(dir: String) {
         val r = exec(listOf("/system/bin/mkdir", "-p", "--", checked(dir)))
-        if (r.code != 0) throw IOException("Не удалось создать папку $dir: ${r.err}")
+        if (r.code != 0) throw IOException(tr("Не удалось создать папку $dir: ${r.err}", "Couldn't create folder $dir: ${r.err}"))
     }
 
     fun delete(path: String) {
         val r = exec(listOf("/system/bin/rm", "-f", "--", checked(path)))
-        if (r.code != 0) throw IOException("Не удалось удалить $path: ${r.err}")
+        if (r.code != 0) throw IOException(tr("Не удалось удалить $path: ${r.err}", "Couldn't delete $path: ${r.err}"))
     }
 
     fun write(src: File, dst: String) {
         val script = """cat > "${'$'}1.part" && { chmod 666 "${'$'}1.part" 2>/dev/null; mv -f "${'$'}1.part" "${'$'}1" && [ -s "${'$'}1" ]; } || { rm -f "${'$'}1.part"; exit 1; }"""
         val r = exec(listOf("/system/bin/sh", "-c", script, "sh", checked(dst)), input = src)
-        if (r.code != 0) throw IOException("Не удалось записать ${dst.substringAfterLast('/')}: ${r.err.ifEmpty { "код ${r.code}" }}")
+        if (r.code != 0) throw IOException(tr("Не удалось записать ${dst.substringAfterLast('/')}: ${r.err.ifEmpty { "код ${r.code}" }}", "Couldn't write ${dst.substringAfterLast('/')}: ${r.err.ifEmpty { "code ${r.code}" }}"))
     }
 
     private companion object {

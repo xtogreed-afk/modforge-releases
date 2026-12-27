@@ -1,11 +1,9 @@
 package dev.modforge.ui.project
 
+import androidx.compose.foundation.shape.CircleShape
+import dev.modforge.tr
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import dev.modforge.ui.components.appear
-import dev.modforge.ui.components.pressScale
 import dev.modforge.ui.components.pulse
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -32,7 +30,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.MenuOpen
@@ -153,21 +150,20 @@ internal fun ProjectDrawer(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            if (!searching) FilledTonalIconButton(onClick = {}) { Icon(Icons.Rounded.Description, "Файлы") }
-            else IconButton(onClick = { searching = false }) { Icon(Icons.Rounded.Description, "Файлы") }
-            if (searching) FilledTonalIconButton(onClick = {}) { Icon(Icons.Rounded.Search, "Поиск") }
-            else IconButton(onClick = { searching = true }) { Icon(Icons.Rounded.Search, "Поиск файла по имени") }
-            IconButton(onClick = onTextSearch) { Icon(Icons.Rounded.FindInPage, "Поиск по тексту в проекте") }
-            IconButton(onClick = onManager) { Icon(Icons.Rounded.FolderOpen, "Файловый менеджер") }
+            if (!searching) FilledTonalIconButton(onClick = {}) { Icon(Icons.Rounded.Description, tr("Файлы", "Files")) }
+            else IconButton(onClick = { searching = false }) { Icon(Icons.Rounded.Description, tr("Файлы", "Files")) }
+            if (searching) FilledTonalIconButton(onClick = {}) { Icon(Icons.Rounded.Search, tr("Поиск", "Search")) }
+            else IconButton(onClick = { searching = true }) { Icon(Icons.Rounded.Search, tr("Поиск файла по имени", "Find file by name")) }
+            IconButton(onClick = onTextSearch) { Icon(Icons.Rounded.FindInPage, tr("Поиск по тексту в проекте", "Search text in project")) }
+            IconButton(onClick = onManager) { Icon(Icons.Rounded.FolderOpen, tr("Файловый менеджер", "File manager")) }
             Spacer(Modifier.weight(1f))
-            IconButton(onClick = onNewFile) { Icon(Icons.Rounded.Add, "Новый файл") }
+            IconButton(onClick = onNewFile) { Icon(Icons.Rounded.Add, tr("Новый файл", "New file")) }
         }
         HorizontalDivider()
-
         if (searching && !selection.active) {
             OutlinedTextField(
                 value = query, onValueChange = { query = it },
-                label = { Text("Имя файла") }, singleLine = true,
+                label = { Text(tr("Имя файла", "File name")) }, singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(12.dp),
             )
             val all = remember(refreshKey, searching) { allFiles(root) }
@@ -202,13 +198,13 @@ internal fun ProjectDrawer(
                     Row(
                         Modifier
                             .animateItem(
-                                fadeInSpec = tween(FOLDER_ANIM_MS),
-                                fadeOutSpec = tween(FOLDER_ANIM_MS / 2),
-                                placementSpec = tween(FOLDER_ANIM_MS, easing = FastOutSlowInEasing),
+                                fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+                                fadeOutSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                                placementSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                             )
                             .fillMaxWidth()
                             .padding(horizontal = 8.dp, vertical = 1.dp)
-                            .clip(RoundedCornerShape(50))
+                            .clip(CircleShape)
                             .background(
                                 when {
                                     checked -> MaterialTheme.colorScheme.secondaryContainer
@@ -233,7 +229,6 @@ internal fun ProjectDrawer(
                     ) {
                         if (selecting && dev.modforge.editor.FileOps.isService(n.rel)) Spacer(Modifier.width(28.dp))
                         else if (selecting) {
-
                             Icon(
                                 if (checked) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked, null,
                                 Modifier.size(20.dp),
@@ -249,10 +244,9 @@ internal fun ProjectDrawer(
                         if (n.isDir) {
                             FolderChevron(
                                 open,
-
-                                (if (selecting) Modifier.clip(RoundedCornerShape(50)).clickable { onToggleDir(n.rel) } else Modifier)
+                                (if (selecting) Modifier.clip(CircleShape).clickable { onToggleDir(n.rel) } else Modifier)
                                     .size(if (selecting) 28.dp else 18.dp),
-                                description = if (selecting) (if (open) "Свернуть" else "Развернуть") else null,
+                                description = if (selecting) (if (open) tr("Свернуть", "Collapse") else tr("Развернуть", "Expand")) else null,
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Spacer(Modifier.width(4.dp))
@@ -287,4 +281,3 @@ internal fun ProjectDrawer(
         }
     }
 }
-

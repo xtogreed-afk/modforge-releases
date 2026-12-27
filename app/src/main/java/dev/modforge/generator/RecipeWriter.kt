@@ -1,16 +1,17 @@
 package dev.modforge.generator
 
+import dev.modforge.tr
 import dev.modforge.data.Mc
 
 enum class RecipeKind(val label: String, val type: String, val cooking: Boolean = false, val defaultTime: Int = 0) {
-    SHAPED("Верстак по форме", "minecraft:crafting_shaped"),
-    SHAPELESS("Верстак без формы", "minecraft:crafting_shapeless"),
-    SMELTING("Печь", "minecraft:smelting", true, 200),
-    BLASTING("Плавильная печь", "minecraft:blasting", true, 100),
-    SMOKING("Коптильня", "minecraft:smoking", true, 100),
-    CAMPFIRE("Костёр", "minecraft:campfire_cooking", true, 600),
-    STONECUTTING("Камнерез", "minecraft:stonecutting"),
-    SMITHING("Кузнечный стол", "minecraft:smithing_transform");
+    SHAPED(tr("Верстак по форме", "Shaped crafting"), "minecraft:crafting_shaped"),
+    SHAPELESS(tr("Верстак без формы", "Shapeless crafting"), "minecraft:crafting_shapeless"),
+    SMELTING(tr("Печь", "Furnace"), "minecraft:smelting", true, 200),
+    BLASTING(tr("Плавильная печь", "Blast furnace"), "minecraft:blasting", true, 100),
+    SMOKING(tr("Коптильня", "Smoker"), "minecraft:smoking", true, 100),
+    CAMPFIRE(tr("Костёр", "Campfire"), "minecraft:campfire_cooking", true, 600),
+    STONECUTTING(tr("Камнерез", "Stonecutter"), "minecraft:stonecutting"),
+    SMITHING(tr("Кузнечный стол", "Smithing table"), "minecraft:smithing_transform");
 
     val usesGrid: Boolean get() = this == SHAPED || this == SHAPELESS
 
@@ -30,7 +31,7 @@ data class RecipeDraft(
     val cookingTime: Int = kind.defaultTime,
 ) {
     init {
-        require(cells.size == 9) { "cells должен содержать 9 элементов" }
+        require(cells.size == 9) { tr("cells должен содержать 9 элементов", "cells must contain 9 elements") }
     }
 
     fun filledCells(): List<String> = cells.take(kind.slots).filter { it.isNotBlank() }
@@ -51,26 +52,26 @@ object RecipeWriter {
 
     fun checkId(raw: String, allowTag: Boolean): String? {
         val n = normalize(raw)
-        if (n.isEmpty()) return "Пусто"
+        if (n.isEmpty()) return tr("Пусто", "Empty")
         val tag = n.startsWith("#")
-        if (tag && !allowTag) return "Здесь тег нельзя, нужен предмет"
-        if (!ITEM_ID.matches(n.removePrefix("#"))) return "Формат namespace:name, только a-z 0-9 _ . - /"
+        if (tag && !allowTag) return tr("Здесь тег нельзя, нужен предмет", "Tags aren't allowed here, an item is required")
+        if (!ITEM_ID.matches(n.removePrefix("#"))) return tr("Формат namespace:name, только a-z 0-9 _ . - /", "Format namespace:name, only a-z 0-9 _ . - /")
         return null
     }
 
     fun checkFileName(name: String): String? =
-        if (FILE_NAME.matches(name)) null else "Имя файла: a-z, 0-9, _ (до 64 символов)"
+        if (FILE_NAME.matches(name)) null else tr("Имя файла: a-z, 0-9, _ (до 64 символов)", "File name: a-z, 0-9, _ (up to 64 characters)")
 
     fun validate(d: RecipeDraft): String? {
-        checkId(d.result, allowTag = false)?.let { return "Результат: $it" }
-        if (d.count !in 1..64) return "Количество от 1 до 64"
+        checkId(d.result, allowTag = false)?.let { return tr("Результат: $it", "Result: $it") }
+        if (d.count !in 1..64) return tr("Количество от 1 до 64", "Amount must be 1 to 64")
         val filled = d.filledCells()
-        if (filled.isEmpty()) return "Добавьте хотя бы один ингредиент"
-        if (d.kind == RecipeKind.SMITHING && filled.size != 3) return "Нужны шаблон, основа и добавка"
-        for (c in filled) checkId(c, allowTag = true)?.let { return "Ингредиент «$c»: $it" }
+        if (filled.isEmpty()) return tr("Добавьте хотя бы один ингредиент", "Add at least one ingredient")
+        if (d.kind == RecipeKind.SMITHING && filled.size != 3) return tr("Нужны шаблон, основа и добавка", "Template, base and addition are required")
+        for (c in filled) checkId(c, allowTag = true)?.let { return tr("Ингредиент «$c»: $it", "Ingredient “$c”: $it") }
         if (d.kind.cooking) {
-            if (d.experience < 0.0 || d.experience > 100.0) return "Опыт от 0 до 100"
-            if (d.cookingTime !in 1..72000) return "Время готовки от 1 до 72000 тиков"
+            if (d.experience < 0.0 || d.experience > 100.0) return tr("Опыт от 0 до 100", "Experience must be 0 to 100")
+            if (d.cookingTime !in 1..72000) return tr("Время готовки от 1 до 72000 тиков", "Cooking time must be 1 to 72000 ticks")
         }
         return null
     }

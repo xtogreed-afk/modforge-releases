@@ -7,5 +7,7 @@
 -keepclasseswithmembers class dev.modforge.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
+
 -keepclassmembers class rikka.shizuku.Shizuku { private static *** newProcess(...); }
+
 -keepattributes SourceFile,LineNumberTable

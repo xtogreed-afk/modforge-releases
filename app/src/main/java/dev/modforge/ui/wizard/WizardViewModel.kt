@@ -1,5 +1,6 @@
 package dev.modforge.ui.wizard
 
+import dev.modforge.tr
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -36,7 +37,6 @@ data class WizardState(
     val version: String = "1.0.0",
     val description: String = "",
     val license: String = "MIT",
-
     val idTouched: Boolean = false,
     val pkgTouched: Boolean = false,
     val showErrors: Boolean = false,
@@ -48,9 +48,7 @@ data class WizardState(
     val fileCount: Int = 0,
     val failure: String? = null,
     val exportMessage: String? = null,
-
     val useMdk: Boolean = true,
-
     val sourceLabel: String = "",
     val notes: List<String> = emptyList(),
 )
@@ -79,7 +77,6 @@ class WizardViewModel(app: Application) : AndroidViewModel(app) {
 
     fun pickVersion(mc: String) = _state.update { s ->
         val e = loader(s)?.entries?.firstOrNull { it.mc == mc } ?: return@update s
-
         val keep = e.mappings.firstOrNull { it.id == s.mappingId }?.id ?: e.mappings.firstOrNull()?.id
         s.copy(mcVersion = mc, mappingId = keep)
     }
@@ -203,9 +200,9 @@ class WizardViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val msg = try {
                 val n = withContext(Dispatchers.IO) { out.use { repo.exportZip(id, it) } }
-                "Сохранено: $n файлов"
+                tr("Сохранено: $n файлов", "Saved: $n files")
             } catch (e: Exception) {
-                "Не удалось сохранить: ${e.message}"
+                tr("Не удалось сохранить: ${e.message}", "Couldn't save: ${e.message}")
             }
             _state.update { it.copy(exportMessage = msg) }
         }
@@ -214,7 +211,7 @@ class WizardViewModel(app: Application) : AndroidViewModel(app) {
     fun openOutput(uri: android.net.Uri): OutputStream? =
         getApplication<Application>().contentResolver.openOutputStream(uri)
 
-    fun exportCancelled() = _state.update { it.copy(exportMessage = "Сохранение отменено") }
+    fun exportCancelled() = _state.update { it.copy(exportMessage = tr("Сохранение отменено", "Save canceled")) }
     fun messageShown() = _state.update { it.copy(exportMessage = null) }
 
     fun reset() {

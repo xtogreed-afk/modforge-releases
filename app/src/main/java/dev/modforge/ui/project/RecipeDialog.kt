@@ -1,5 +1,10 @@
 package dev.modforge.ui.project
 
+import dev.modforge.ui.components.MfDraft
+import dev.modforge.ui.components.MfBottomAction
+import androidx.compose.foundation.layout.fillMaxSize
+import dev.modforge.ui.components.MfScreen
+import dev.modforge.tr
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 
 import androidx.compose.foundation.background
@@ -14,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
@@ -52,11 +56,12 @@ fun RecipeDialog(
     fileExists: (String) -> Boolean,
     onDismiss: () -> Unit,
     onCreate: (relPath: String, json: String) -> String?,
+    initialResult: String = "",
 ) {
     var kind by remember { mutableStateOf(RecipeKind.SHAPED) }
     var cells by remember { mutableStateOf(List(9) { "" }) }
     var selected by remember { mutableStateOf(0) }
-    var result by remember { mutableStateOf("") }
+    var result by remember { mutableStateOf(initialResult) }
     var countText by remember { mutableStateOf("1") }
     var expText by remember { mutableStateOf("0.1") }
     var timeText by remember { mutableStateOf(RecipeKind.SMELTING.defaultTime.toString()) }
@@ -75,7 +80,7 @@ fun RecipeDialog(
     val problem = RecipeWriter.validate(draft)
     val autoName = RecipeWriter.defaultFileName(draft)
     val name = if (fileEdited) fileName else autoName
-    val nameProblem = if (name.isEmpty()) "Укажите имя файла" else RecipeWriter.checkFileName(name)
+    val nameProblem = if (name.isEmpty()) tr("Укажите имя файла", "Enter a file name") else RecipeWriter.checkFileName(name)
     val rel = RecipeWriter.relativePath(modId, recipesDir, name)
     val preview = if (problem == null) RecipeWriter.build(draft, mcVersion) else ""
 
@@ -93,12 +98,12 @@ fun RecipeDialog(
     }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        ToolSurface(onDismiss) {
+        MfScreen(tr("Новый рецепт", "New recipe"), onDismiss, subtitle = tr("Крафт и переплавка", "Crafting and smelting")) { insets ->
+            MfDraft(kind, cells, selected, result, countText, expText, timeText, fileName, fileEdited)
             Column(
-                Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+                Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text("Новый рецепт", style = MaterialTheme.typography.titleLarge)
 
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     RecipeKind.values().forEach { k ->
@@ -115,10 +120,9 @@ fun RecipeDialog(
                 }
 
                 Text(
-                    if (kind.slots > 1) "Ингредиенты: нажмите ячейку" else "Ингредиент",
+                    if (kind.slots > 1) tr("Ингредиенты: нажмите ячейку", "Ingredients: tap a slot") else tr("Ингредиент", "Ingredient"),
                     style = MaterialTheme.typography.labelLarge,
                 )
-
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()),
                     verticalAlignment = Alignment.CenterVertically,
@@ -137,7 +141,7 @@ fun RecipeDialog(
                     }
                 } else if (kind == RecipeKind.SMITHING) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("Шаблон", "Основа", "Добавка").forEachIndexed { i, label ->
+                        listOf(tr("Шаблон", "Template"), tr("Основа", "Base"), tr("Добавка", "Addition")).forEachIndexed { i, label ->
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Cell(cells[i], i == selected) { selected = i }
                                 Text(label, fontSize = 11.sp)
@@ -148,7 +152,7 @@ fun RecipeDialog(
                     Cell(cells[0], true) { }
                 }
                     androidx.compose.material3.Icon(
-                        androidx.compose.material.icons.Icons.AutoMirrored.Rounded.ArrowForward, "получается",
+                        androidx.compose.material.icons.Icons.AutoMirrored.Rounded.ArrowForward, tr("получается", "makes"),
                         tint = MaterialTheme.colorScheme.primary,
                     )
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -160,8 +164,8 @@ fun RecipeDialog(
                 OutlinedTextField(
                     value = cells[selected],
                     onValueChange = { v -> cells = cells.toMutableList().also { it[selected] = v }; error = null },
-                    label = { Text(if (kind.usesGrid) "Предмет в ячейке ${selected + 1} (пусто — нет)" else if (kind.slots > 1) "Предмет в ячейке ${selected + 1}" else "Предмет") },
-                    supportingText = { Text("namespace:name или #тег. Без namespace — minecraft:") },
+                    label = { Text(if (kind.usesGrid) tr("Предмет в ячейке ${selected + 1} (пусто — нет)", "Item in slot ${selected + 1} (blank = none)") else if (kind.slots > 1) tr("Предмет в ячейке ${selected + 1}", "Item in slot ${selected + 1}") else tr("Предмет", "Item")) },
+                    supportingText = { Text(tr("namespace:name или #тег. Без namespace — minecraft:", "namespace:name or #tag. No namespace means minecraft:")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -170,7 +174,7 @@ fun RecipeDialog(
                 OutlinedTextField(
                     value = result,
                     onValueChange = { result = it; error = null },
-                    label = { Text("Результат") },
+                    label = { Text(tr("Результат", "Result")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -180,7 +184,7 @@ fun RecipeDialog(
                     OutlinedTextField(
                         value = countText,
                         onValueChange = { countText = it.filter(Char::isDigit).take(2); error = null },
-                        label = { Text("Кол-во") },
+                        label = { Text(tr("Кол-во", "Count")) },
                         singleLine = true,
                         enabled = !kind.cooking,
                         modifier = Modifier.width(100.dp),
@@ -189,14 +193,14 @@ fun RecipeDialog(
                         OutlinedTextField(
                             value = expText,
                             onValueChange = { expText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(6); error = null },
-                            label = { Text("Опыт") },
+                            label = { Text(tr("Опыт", "XP")) },
                             singleLine = true,
                             modifier = Modifier.width(100.dp),
                         )
                         OutlinedTextField(
                             value = timeText,
                             onValueChange = { timeText = it.filter(Char::isDigit).take(5); error = null },
-                            label = { Text("Тики") },
+                            label = { Text(tr("Тики", "Ticks")) },
                             singleLine = true,
                             modifier = Modifier.width(110.dp),
                         )
@@ -206,7 +210,7 @@ fun RecipeDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { fileName = it; fileEdited = true; error = null },
-                    label = { Text("Имя файла") },
+                    label = { Text(tr("Имя файла", "File name")) },
                     supportingText = { Text(rel, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -219,7 +223,7 @@ fun RecipeDialog(
                         fontSize = 12.sp,
                         lineHeight = 16.sp,
                         modifier = Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(MaterialTheme.shapes.small)
                             .background(MaterialTheme.colorScheme.surfaceVariant)
                             .horizontalScroll(rememberScrollState())
                             .padding(10.dp),
@@ -231,19 +235,13 @@ fun RecipeDialog(
                     Text(shown, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
 
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text("Отмена") }
-                    TextButton(
-                        enabled = problem == null && nameProblem == null,
-                        onClick = {
+                MfBottomAction(tr("Создать", "Create"), enabled = problem == null && nameProblem == null) {
                             if (fileExists(rel)) {
-                                error = "Такой файл уже есть"
+                                error = tr("Такой файл уже есть", "This file already exists")
                             } else {
                                 error = onCreate(rel, preview)
                             }
-                        },
-                    ) { Text("Создать") }
-                }
+                        }
             }
         }
     }
@@ -255,7 +253,7 @@ private fun Cell(value: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
             .size(64.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(MaterialTheme.shapes.small)
             .background(if (selected) scheme.primaryContainer else scheme.surfaceVariant)
             .clickable(onClick = onClick)
             .padding(4.dp),

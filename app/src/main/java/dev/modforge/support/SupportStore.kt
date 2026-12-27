@@ -87,7 +87,6 @@ class SupportStore(
     fun saveRate(v: Double) { prefs.edit().putFloat("rate", v.toFloat()).putLong("rate_at", clockMs() / 1000).apply() }
 
     companion object {
-
         fun isActive(context: Context): Boolean = SupportStore(context).isActive
     }
 }

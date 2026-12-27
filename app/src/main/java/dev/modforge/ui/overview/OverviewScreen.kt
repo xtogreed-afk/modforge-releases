@@ -1,5 +1,14 @@
 package dev.modforge.ui.overview
 
+import dev.modforge.ui.components.tourTarget
+import dev.modforge.ui.project.SplitAction
+import dev.modforge.ui.project.BuildSplitButton
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.MediumFlexibleTopAppBar
+import androidx.compose.material3.ButtonDefaults
+import dev.modforge.tr
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -48,6 +57,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,10 +74,16 @@ import dev.modforge.ModForgeApp
 import dev.modforge.data.ProjectMeta
 import dev.modforge.editor.ContentEntry
 import dev.modforge.editor.ModContent
+import dev.modforge.editor.FirstMod
+import dev.modforge.editor.FirstStep
+import dev.modforge.editor.FirstModState
+import dev.modforge.editor.ThingInfo
+import dev.modforge.build.LatestJar
+import dev.modforge.ui.project.FirstModCard
+import dev.modforge.ui.project.FirstModPrefs
 import dev.modforge.generator.RegKind
 import dev.modforge.generator.RegistryWriter
 import dev.modforge.ui.components.EmptyState
-import dev.modforge.ui.components.cardBorder
 import dev.modforge.ui.components.sharedBadge
 import dev.modforge.ui.home.ModBadge
 import dev.modforge.ui.project.CreateKind
@@ -79,12 +96,12 @@ import java.io.File
 private enum class Category(
     val title: String, val icon: ImageVector, val create: CreateKind, val createLabel: String,
 ) {
-    ITEMS("Предметы", Icons.Rounded.Inventory2, CreateKind.REGISTRY, "Новый предмет"),
-    BLOCKS("Блоки", Icons.Rounded.ViewInAr, CreateKind.REGISTRY, "Новый блок"),
-    MOBS("Мобы", Icons.Rounded.Extension, CreateKind.MOB, "Новый моб"),
-    RECIPES("Рецепты", Icons.Rounded.Description, CreateKind.RECIPE, "Новый рецепт"),
-    TEXTURES("Текстуры", Icons.Rounded.Brush, CreateKind.TEXTURE, "Нарисовать текстуру"),
-    ADVANCEMENTS("Достижения", Icons.Rounded.EmojiEvents, CreateKind.ADVANCEMENT, "Новое достижение");
+    ITEMS(tr("Предметы", "Items"), Icons.Rounded.Inventory2, CreateKind.REGISTRY, tr("Новый предмет", "New item")),
+    BLOCKS(tr("Блоки", "Blocks"), Icons.Rounded.ViewInAr, CreateKind.REGISTRY, tr("Новый блок", "New block")),
+    MOBS(tr("Мобы", "Mobs"), Icons.Rounded.Extension, CreateKind.MOB, tr("Новый моб", "New mob")),
+    RECIPES(tr("Рецепты", "Recipes"), Icons.Rounded.Description, CreateKind.RECIPE, tr("Новый рецепт", "New recipe")),
+    TEXTURES(tr("Текстуры", "Textures"), Icons.Rounded.Brush, CreateKind.TEXTURE, tr("Нарисовать текстуру", "Draw texture")),
+    ADVANCEMENTS(tr("Достижения", "Advancements"), Icons.Rounded.EmojiEvents, CreateKind.ADVANCEMENT, tr("Новое достижение", "New advancement"));
 
     fun of(c: ModContent): List<ContentEntry> = when (this) {
         ITEMS -> c.items
@@ -96,12 +113,14 @@ private enum class Category(
     }
 }
 
-private class Overview(val meta: ProjectMeta?, val content: ModContent?)
+private class Overview(
+    val meta: ProjectMeta?, val content: ModContent?,
+    val things: List<Pair<ContentEntry, ThingInfo>> = emptyList(), val first: FirstModState? = null,
+)
 
 private fun load(app: ModForgeApp, modId: String): Overview {
     val meta = app.repo.loadMeta(modId) ?: return Overview(null, null)
     val root = app.repo.projectDir(modId)
-
     val content = runCatching {
         val main = findMainFile(root, meta.config.packageName)
         fun registered(kind: RegKind): List<String> {
@@ -111,7 +130,17 @@ private fun load(app: ModForgeApp, modId: String): Overview {
         }
         ModContent.scan(root, meta.config.modId, registered(RegKind.ITEM), registered(RegKind.BLOCK))
     }.getOrNull()
-    return Overview(meta, content)
+    val id = meta.config.modId
+    val things = content?.let { c ->
+        (c.items.map { it to false } + c.blocks.map { it to true }).mapNotNull { (e, block) ->
+            runCatching { e to ThingInfo.scan(root, id, e.id, block) }.getOrNull()
+        }
+    }.orEmpty()
+    val first = runCatching {
+        val jar = LatestJar.local(File(app.getExternalFilesDir(null) ?: app.filesDir, "builds/$id"))
+        FirstMod.state(root, id, jar?.lastModified(), FirstModPrefs(app).played(modId))
+    }.getOrNull()
+    return Overview(meta, content, things, first)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -119,23 +148,28 @@ private fun load(app: ModForgeApp, modId: String): Overview {
 fun OverviewScreen(
     modId: String,
     onBack: () -> Unit,
-
-    onEditor: (file: String?, create: CreateKind?) -> Unit,
+    onEditor: (file: String?, create: CreateKind?, arg: String?) -> Unit,
 ) {
     val app = LocalContext.current.applicationContext as ModForgeApp
-
-    val data by produceState<Overview?>(null, modId) { value = withContext(Dispatchers.IO) { load(app, modId) } }
+    var version by remember { mutableIntStateOf(0) }
+    val data by produceState<Overview?>(null, modId, version) { value = withContext(Dispatchers.IO) { load(app, modId) } }
+    val firstPrefs = remember { FirstModPrefs(app) }
+    var thingKey by rememberSaveable { mutableStateOf<String?>(null) }
     var opened by rememberSaveable { mutableStateOf<Category?>(null) }
     val meta = data?.meta
 
     LaunchedEffect(data) { if (data != null && meta == null) onBack() }
 
+    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
+        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
-            TopAppBar(
+            MediumFlexibleTopAppBar(
                 title = { Text(meta?.config?.modName ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                subtitle = meta?.let { m -> { Text("${m.loaderName} ${m.config.mcVersion}") } },
+                scrollBehavior = scroll,
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Назад") }
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr("Назад", "Back")) }
                 },
             )
         },
@@ -150,18 +184,62 @@ fun OverviewScreen(
         ) {
             if (meta != null) item(span = { GridItemSpan(maxLineSpan) }) {
                 Header(
-                    meta, onEditor = { onEditor(null, null) }, onBuild = { onEditor(null, CreateKind.BUILD) },
-                    onWorkshop = { onEditor(null, CreateKind.WORKSHOP) },
+                    meta, onEditor = { onEditor(null, null, null) }, onBuild = { onEditor(null, CreateKind.BUILD, null) },
+                    onWorkshop = { onEditor(null, CreateKind.WORKSHOP, null) },
+                )
+            }
+            val first = data?.first
+            if (meta != null && first != null && !firstPrefs.hidden) item(span = { GridItemSpan(maxLineSpan) }) {
+                FirstModCard(
+                    first,
+                    onStep = { step ->
+                        when (step) {
+                            FirstStep.ITEM -> onEditor(null, CreateKind.PRESET, "FOOD")
+                            FirstStep.TEXTURE -> {
+                                val thing = data?.things?.firstOrNull { it.second.id == first.item }?.second
+                                if (first.needsModel || thing == null) onEditor(null, CreateKind.MODEL, null)
+                                else onEditor(thing.texturePath, null, null)
+                            }
+                            FirstStep.RECIPE -> onEditor(null, CreateKind.RECIPE, first.item?.let { "${meta.config.modId}:$it" })
+                            FirstStep.BUILD, FirstStep.PLAY -> onEditor(null, CreateKind.BUILD, null)
+                        }
+                    },
+                    onPlayed = { firstPrefs.setPlayed(modId); version++ },
+                    onHide = { firstPrefs.hidden = true },
+                    large = true,
                 )
             }
             if (data != null && meta != null && content == null) item(span = { GridItemSpan(maxLineSpan) }) {
-                Text("Не удалось прочитать файлы мода. Откройте редактор.", color = MaterialTheme.colorScheme.error)
+                Text(tr("Не удалось прочитать файлы мода. Откройте редактор.", "Couldn't read the mod files. Open the editor."), color = MaterialTheme.colorScheme.error)
             }
-            if (content != null) items(Category.values().toList()) { category ->
+            if (content != null) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                        Text(tr("Предметы и блоки", "Items and blocks"), style = MaterialTheme.typography.titleLargeEmphasized)
+                        BuildSplitButton(
+                            main = SplitAction(tr("Добавить предмет", "Add item"), Icons.Rounded.Add) { onEditor(null, CreateKind.PRESET, null) },
+                            more = listOf(
+                                SplitAction(tr("С нуля", "From scratch"), Icons.Rounded.Code) { onEditor(null, CreateKind.REGISTRY, null) },
+                            ),
+                        )
+                        if (data?.things?.isEmpty() == true) Text(tr("Пока пусто", "Nothing here yet"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                items(data?.things.orEmpty(), span = { GridItemSpan(maxLineSpan) }) { (e, info) ->
+                    ThingRow(app.repo.projectDir(modId), e, info) { thingKey = "${info.isBlock}:${info.id}" }
+                }
+            }
+            if (content != null) items(Category.values().filter { it != Category.ITEMS && it != Category.BLOCKS }) { category ->
                 Tile(app.repo.projectDir(modId), category, category.of(content)) { opened = category }
             }
         }
     }
+
+    val shown = data?.things?.firstOrNull { "${it.second.isBlock}:${it.second.id}" == thingKey }?.second
+    if (shown != null && meta != null) ThingCard(
+        root = app.repo.projectDir(modId), modId = meta.config.modId, mc = meta.config.mcVersion, thing = shown,
+        onDismiss = { thingKey = null }, onChanged = { version++ }, onEditor = onEditor,
+    )
 
     val content = data?.content
     val category = opened
@@ -172,22 +250,23 @@ fun OverviewScreen(
             LazyColumn(Modifier.navigationBarsPadding(), contentPadding = PaddingValues(bottom = Spacing.l)) {
                 item {
                     Column(Modifier.padding(horizontal = Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
-                        Text(category.title, style = MaterialTheme.typography.headlineSmall)
+                        Text(category.title, style = MaterialTheme.typography.headlineSmallEmphasized)
                         Button(
-                            onClick = { opened = null; onEditor(null, category.create) },
+                            shapes = ButtonDefaults.shapes(),
+                            onClick = { opened = null; onEditor(null, category.create, null) },
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Icon(Icons.Rounded.Add, null)
                             Spacer(Modifier.width(Spacing.s))
                             Text(category.createLabel)
                         }
-                        if (entries.isEmpty()) EmptyState(category.icon, "Пока пусто", "Здесь появится то, что вы создадите.")
+                        if (entries.isEmpty()) EmptyState(category.icon, tr("Пока пусто", "Nothing here yet"), tr("Здесь появится то, что вы создадите.", "What you create will appear here."))
                     }
                 }
                 items(entries) { e ->
                     Row(
                         Modifier.fillMaxWidth()
-                            .clickable { opened = null; onEditor(e.file, null) }
+                            .clickable { opened = null; onEditor(e.file, null, null) }
                             .padding(horizontal = Spacing.xl, vertical = Spacing.m),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -214,32 +293,34 @@ private fun Header(meta: ProjectMeta, onEditor: () -> Unit, onBuild: () -> Unit,
             ModBadge(meta, size = 72.dp, modifier = Modifier.sharedBadge(meta.config.modId))
             Spacer(Modifier.width(Spacing.l))
             Column(Modifier.weight(1f)) {
-                Text(meta.config.modName, style = MaterialTheme.typography.headlineSmall)
-                Text(
-                    "${meta.loaderName} ${meta.config.mcVersion} · ${meta.config.modId}",
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Text(meta.config.modId, style = MaterialTheme.typography.titleSmall)
+                if (meta.config.description.isNotBlank()) {
+                    Text(
+                        meta.config.description, style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
-        if (meta.config.description.isNotBlank()) {
-            Text(meta.config.description, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        Button(
+            shapes = ButtonDefaults.shapes(), onClick = onBuild,
+            modifier = Modifier.fillMaxWidth().heightIn(min = ButtonDefaults.MediumContainerHeight),
+        ) {
+            Icon(Icons.Rounded.CloudUpload, null)
+            Spacer(Modifier.width(Spacing.s))
+            Text(tr("Собрать", "Build"), style = MaterialTheme.typography.titleMediumEmphasized)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-            Button(onClick = onEditor, modifier = Modifier.weight(1f)) {
+            FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onEditor, modifier = Modifier.weight(1f).tourTarget("ov_editor")) {
                 Icon(Icons.Rounded.Code, null)
                 Spacer(Modifier.width(Spacing.s))
-                Text("Редактор")
+                Text(tr("Редактор", "Editor"))
             }
-            FilledTonalButton(onClick = onBuild, modifier = Modifier.weight(1f)) {
-                Icon(Icons.Rounded.CloudUpload, null)
+            FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onWorkshop, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Rounded.Add, null)
                 Spacer(Modifier.width(Spacing.s))
-                Text("Сборка")
+                Text(tr("Мастерская", "Workshop"))
             }
-        }
-        FilledTonalButton(onClick = onWorkshop, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Rounded.Add, null)
-            Spacer(Modifier.width(Spacing.s))
-            Text("Мастерская")
         }
     }
 }
@@ -249,8 +330,8 @@ private fun Tile(root: File, category: Category, entries: List<ContentEntry>, on
     val colors = MaterialTheme.colorScheme
     Surface(
         onClick = onClick, shape = MaterialTheme.shapes.large,
-        color = if (entries.isEmpty()) colors.surfaceContainerLow else colors.secondaryContainer,
-        border = cardBorder(), modifier = Modifier.fillMaxWidth(),
+        color = if (entries.isEmpty()) colors.surfaceContainerHigh else colors.secondaryContainer,
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(Spacing.l)) {
             Row(Modifier.height(32.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
@@ -259,14 +340,34 @@ private fun Tile(root: File, category: Category, entries: List<ContentEntry>, on
                 else pictures.forEach { Thumb(root, it, category.icon, Modifier.size(32.dp)) }
             }
             Spacer(Modifier.height(Spacing.m))
-            Text(entries.size.toString(), style = MaterialTheme.typography.headlineLarge)
+            Text(entries.size.toString(), style = MaterialTheme.typography.headlineLargeEmphasized)
             Text(category.title, style = MaterialTheme.typography.titleMedium)
         }
     }
 }
 
 @Composable
-private fun Thumb(root: File, path: String?, fallback: ImageVector, modifier: Modifier) {
+private fun ThingRow(root: File, e: ContentEntry, info: ThingInfo, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(onClick = onClick, shape = MaterialTheme.shapes.large, color = colors.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(Spacing.l), verticalAlignment = Alignment.CenterVertically) {
+            Thumb(root, e.texture, if (info.isBlock) Icons.Rounded.ViewInAr else Icons.Rounded.Inventory2, Modifier.size(40.dp))
+            Spacer(Modifier.width(Spacing.l))
+            Column(Modifier.weight(1f)) {
+                Text(e.title, style = MaterialTheme.typography.titleMedium)
+                val missing = info.missing
+                Text(
+                    if (missing.isEmpty()) (if (info.isBlock) tr("Блок", "Block") else tr("Предмет", "Item")) else tr("Не хватает: ${missing.joinToString()}", "Missing: ${missing.joinToString()}"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (missing.isEmpty()) colors.onSurfaceVariant else colors.error,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun Thumb(root: File, path: String?, fallback: ImageVector, modifier: Modifier) {
     val picture by produceState<ImageBitmap?>(null, path) {
         value = path?.let {
             withContext(Dispatchers.IO) {

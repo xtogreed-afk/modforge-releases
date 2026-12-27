@@ -1,5 +1,6 @@
 package dev.modforge.editor
 
+import dev.modforge.tr
 import dev.modforge.data.ProjectMeta
 import dev.modforge.generator.ProjectConfig
 import dev.modforge.generator.Validators
@@ -26,18 +27,22 @@ object ProjectTransfer {
 
     class Result(val added: List<String>, val skipped: List<String>)
 
-    fun export(project: File, out: OutputStream): Int {
+    fun export(project: File, out: OutputStream): Int = export(listOf(project), out)
+
+    fun export(projects: List<File>, out: OutputStream): Int {
         var count = 0
         ZipOutputStream(out.buffered()).use { zip ->
-            project.walkTopDown()
-                .onEnter { it == project || (!Files.isSymbolicLink(it.toPath()) && !(it.parentFile == project && it.name in Backup.SKIP)) }
-                .filter { it.isFile && !Files.isSymbolicLink(it.toPath()) }
-                .forEach { f ->
-                    zip.putNextEntry(ZipEntry("${project.name}/${f.relativeTo(project).invariantSeparatorsPath}"))
-                    f.inputStream().use { it.copyTo(zip) }
-                    zip.closeEntry()
-                    count++
-                }
+            projects.forEach { project ->
+                project.walkTopDown()
+                    .onEnter { it == project || (!Files.isSymbolicLink(it.toPath()) && !(it.parentFile == project && it.name in Backup.SKIP)) }
+                    .filter { it.isFile && !Files.isSymbolicLink(it.toPath()) }
+                    .forEach { f ->
+                        zip.putNextEntry(ZipEntry("${project.name}/${f.relativeTo(project).invariantSeparatorsPath}"))
+                        f.inputStream().use { it.copyTo(zip) }
+                        zip.closeEntry()
+                        count++
+                    }
+            }
         }
         return count
     }
@@ -54,7 +59,7 @@ object ProjectTransfer {
                     !root
                 }
                 .forEach { _ -> }
-            if (roots.isEmpty()) throw IOException("в архиве нет проекта (нужен build.gradle)")
+            if (roots.isEmpty()) throw IOException(tr("в архиве нет проекта (нужен build.gradle)", "no project in the archive (build.gradle required)"))
             val added = ArrayList<String>()
             val skipped = ArrayList<String>()
             for (dir in roots) {
@@ -67,15 +72,15 @@ object ProjectTransfer {
                 val id = meta.config.modId
                 val target = File(projectsRoot, id)
                 if (Validators.modId(id) != null) {
-                    skipped += "$id: неподходящий ID мода"
+                    skipped += tr("$id: неподходящий ID мода", "$id: invalid mod ID")
                 } else if (target.exists()) {
-                    skipped += "$id: такой проект уже есть"
+                    skipped += tr("$id: такой проект уже есть", "$id: project already exists")
                 } else {
                     Backup.SKIP.forEach { File(dir, it).deleteRecursively() }
                     val files = dir.walkTopDown().count { it.isFile && it.name != ZipExporter.META_FILE }
                     File(dir, ZipExporter.META_FILE).writeText(json.encodeToString(meta.copy(fileCount = files)))
                     projectsRoot.mkdirs()
-                    if (dir.renameTo(target)) added += id else skipped += "$id: не удалось сохранить"
+                    if (dir.renameTo(target)) added += id else skipped += tr("$id: не удалось сохранить", "$id: couldn't save")
                 }
             }
             return Result(added, skipped)
@@ -97,17 +102,16 @@ object ProjectTransfer {
             while (true) {
                 val entry = zip.nextEntry ?: break
                 val file = File(into, entry.name)
-
-                if (!file.canonicalPath.startsWith(base)) throw IOException("небезопасный путь в архиве")
+                if (!file.canonicalPath.startsWith(base)) throw IOException(tr("небезопасный путь в архиве", "unsafe path in archive"))
                 if (entry.isDirectory) continue
-                if (++files > MAX_FILES) throw IOException("слишком много файлов")
+                if (++files > MAX_FILES) throw IOException(tr("слишком много файлов", "too many files"))
                 file.parentFile?.mkdirs()
                 file.outputStream().use { out ->
                     while (true) {
                         val n = zip.read(buffer)
                         if (n < 0) break
                         bytes += n
-                        if (bytes > MAX_BYTES) throw IOException("архив слишком большой")
+                        if (bytes > MAX_BYTES) throw IOException(tr("архив слишком большой", "archive is too large"))
                         out.write(buffer, 0, n)
                     }
                 }
@@ -134,12 +138,12 @@ object ProjectTransfer {
             fabric.isFile -> "fabric" to "Fabric"
             neo.isFile || prop("neo_version") != null -> "neoforge" to "NeoForge"
             forge.isFile -> "forge" to "Forge"
-            else -> throw IOException("не понял, какой это загрузчик")
+            else -> throw IOException(tr("не понял, какой это загрузчик", "couldn't identify the loader"))
         }
-        val mc = prop("minecraft_version") ?: throw IOException("в gradle.properties нет minecraft_version")
+        val mc = prop("minecraft_version") ?: throw IOException(tr("в gradle.properties нет minecraft_version", "no minecraft_version in gradle.properties"))
         val fabricJson = if (fabric.isFile) runCatching { json.parseToJsonElement(fabric.readText()) as JsonObject }.getOrNull() else null
         fun field(name: String) = (fabricJson?.get(name) as? JsonPrimitive)?.content
-        val id = prop("mod_id", "archives_base_name") ?: field("id") ?: throw IOException("не найден ID мода")
+        val id = prop("mod_id", "archives_base_name") ?: field("id") ?: throw IOException(tr("не найден ID мода", "mod ID not found"))
         fun clean(s: String) = s.filter { it >= ' ' && it != '"' && it != '\\' && it != '$' }.trim().take(64)
         val config = ProjectConfig(
             loaderId = loaderId,

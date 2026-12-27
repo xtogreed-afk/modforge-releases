@@ -1,5 +1,6 @@
 package dev.modforge.ui.settings
 
+import dev.modforge.tr
 import android.content.Context
 import android.provider.Settings
 import androidx.compose.runtime.getValue
@@ -8,9 +9,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.MotionDurationScale
 import dev.modforge.editor.SymbolBar
 
-enum class ThemeMode(val title: String) { SYSTEM("Как в системе"), LIGHT("Светлая"), DARK("Тёмная") }
+enum class ThemeMode(val title: String) { SYSTEM(tr("Как в системе", "System default")), LIGHT(tr("Светлая", "Light")), DARK(tr("Тёмная", "Dark")) }
 
-enum class ColorSource(val title: String) { WALLPAPER("Из обоев"), GREEN("Фирменные зелёные"), CUSTOM("Свой цвет") }
+enum class ColorSource(val title: String) { WALLPAPER(tr("Из обоев", "From wallpaper")), GREEN(tr("Фирменные зелёные", "Brand green")), CUSTOM(tr("Свой цвет", "Custom color")) }
+
+enum class AppLanguage(private val own: String?) {
+    SYSTEM(null), RU("Русский"), EN("English");
+
+    val title: String get() = own ?: tr("Как на телефоне", "Same as phone")
+}
 
 class AppSettings(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
@@ -20,7 +27,6 @@ class AppSettings(context: Context) {
     )
     private var sourceState by mutableStateOf(
         ColorSource.values().firstOrNull { it.name == prefs.getString("color_source", null) }
-
             ?: if (prefs.getBoolean("dynamic_color", true)) ColorSource.WALLPAPER else ColorSource.GREEN,
     )
     private var seedState by mutableStateOf(prefs.getInt("seed_color", DEFAULT_SEED))
@@ -52,6 +58,14 @@ class AppSettings(context: Context) {
     var showService: Boolean
         get() = serviceState
         set(v) { serviceState = v; prefs.edit().putBoolean("show_service", v).apply() }
+
+    private var languageState by mutableStateOf(
+        AppLanguage.values().firstOrNull { it.name == prefs.getString("language", null) } ?: AppLanguage.SYSTEM,
+    )
+
+    var language: AppLanguage
+        get() = languageState
+        set(v) { languageState = v; prefs.edit().putString("language", v.name).commit() }
 
     var theme: ThemeMode
         get() = themeState

@@ -1,10 +1,10 @@
 package dev.modforge.ui.home
 
+import androidx.compose.material3.ButtonDefaults
+import dev.modforge.tr
 import dev.modforge.ui.components.ActionCard
-import dev.modforge.ui.components.cardBorder
 import dev.modforge.ui.theme.Spacing
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -47,15 +47,13 @@ import dev.modforge.generator.RegistryWriter
 import dev.modforge.generator.Snippet
 import dev.modforge.generator.SnippetCtx
 import dev.modforge.generator.SnippetLibrary
-import dev.modforge.ui.components.appear
-import dev.modforge.ui.components.pressScale
 
 object OpenPreset {
     var modId by mutableStateOf<String?>(null)
     var kind = PresetKind.FOOD
 }
 
-private enum class Section(val title: String) { PRESETS("Шаблоны"), EXAMPLES("Примеры"), DOCS("Справка") }
+private enum class Section(val title: String) { PRESETS(tr("Шаблоны", "Templates")), EXAMPLES(tr("Примеры", "Examples")), DOCS(tr("Справка", "Docs")) }
 
 private object ExploreState {
     var section by mutableStateOf(Section.PRESETS)
@@ -69,7 +67,7 @@ internal fun showPresets() {
     ExploreState.section = Section.PRESETS
 }
 
-private const val REGISTRY = "Регистрация"
+private val REGISTRY = tr("Регистрация", "Registration")
 
 private class Example(val title: String, val category: String, val code: String, val note: String = "")
 
@@ -80,8 +78,8 @@ private fun example(s: Snippet, c: SnippetCtx): Example {
     val body = s.body
         .replace("@Mixin({{cursor}}.class)", "@Mixin(TargetClass.class)")
         .replace("method = \"{{cursor}}\"", "method = \"methodName\"")
-        .replace("literal(\"{{cursor}}\")", "literal(\"Привет!\")")
-        .replace("{{selection}}", "// ваш код")
+        .replace("literal(\"{{cursor}}\")", tr("literal(\"Привет!\")", "literal(\"Hello!\")"))
+        .replace("{{selection}}", tr("// ваш код", "// your code"))
         .replace("{{cursor}}", "")
     return Example(s.title, s.category, withImports(s.imports, SnippetLibrary.fill(body, c)), SnippetLibrary.fill(s.note, c))
 }
@@ -89,13 +87,13 @@ private fun example(s: Snippet, c: SnippetCtx): Example {
 private fun registration(title: String, c: SnippetCtx, draft: RegDraft): Example? = runCatching {
     val main = "package ${c.packageName};\n\npublic class ExampleMod {\n}\n"
     val result = RegistryWriter.apply(RegContext(c.loaderId, c.mcVersion, c.mappingId, c.modId), draft, "ExampleMod", main, null, null)
-    Example(title, REGISTRY, result.registrySrc.trimEnd(), "Файл ${result.registryClass}.java. Вызов из главного класса приложение добавляет само.")
+    Example(title, REGISTRY, result.registrySrc.trimEnd(), tr("Файл ${result.registryClass}.java. Вызов из главного класса приложение добавляет само.", "File ${result.registryClass}.java. The app adds the call from the main class itself."))
 }.getOrNull()
 
 private fun examplesFor(c: SnippetCtx): List<Example> = listOfNotNull(
-    registration("Предмет", c, RegDraft(RegKind.ITEM, "candy")),
-    registration("Еда", c, RegDraft(RegKind.ITEM, "berry_pie", food = FoodSpec(6, 0.6f))),
-    registration("Блок с предметом", c, RegDraft(RegKind.BLOCK, "ruby_block", requiresTool = true)),
+    registration(tr("Предмет", "Item"), c, RegDraft(RegKind.ITEM, "candy")),
+    registration(tr("Еда", "Food"), c, RegDraft(RegKind.ITEM, "berry_pie", food = FoodSpec(6, 0.6f))),
+    registration(tr("Блок с предметом", "Block with item"), c, RegDraft(RegKind.BLOCK, "ruby_block", requiresTool = true)),
 ) + SnippetLibrary.builtin(c).map { example(it, c) }
 
 private fun presetIcon(kind: PresetKind) = when (kind) {
@@ -146,7 +144,7 @@ internal fun CodeBlock(code: String) {
                 TextButton(onClick = { clipboard.setText(AnnotatedString(code)); copied = true }) {
                     Icon(if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(if (copied) "Скопировано" else "Копировать")
+                    Text(if (copied) tr("Скопировано", "Copied") else tr("Копировать", "Copy"))
                 }
             }
             Text(
@@ -165,14 +163,14 @@ private fun SectionTabs() {
             val selected = ExploreState.section == sec
             Surface(
                 onClick = { ExploreState.section = sec }, shape = MaterialTheme.shapes.extraLarge,
-                color = if (selected) colors.primaryContainer else colors.surfaceContainerLow,
-                border = if (selected) null else cardBorder(),
-                modifier = Modifier.weight(1f).pressScale(),
+                color = if (selected) colors.primaryContainer else colors.surfaceContainerHigh,
+                modifier = Modifier.weight(1f),
             ) {
                 Text(
                     sec.title, Modifier.padding(vertical = 10.dp),
                     color = if (selected) colors.onPrimaryContainer else colors.onSurface,
-                    fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1,
+                    style = if (selected) MaterialTheme.typography.labelLargeEmphasized else MaterialTheme.typography.labelLarge,
+                    textAlign = TextAlign.Center, maxLines = 1,
                 )
             }
         }
@@ -191,12 +189,12 @@ private fun ExampleCard(e: Example, key: String) {
     var open by remember(key) { mutableStateOf(false) }
     Surface(
         onClick = { open = !open }, shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainerLow, border = cardBorder(), modifier = Modifier.fillMaxWidth().animateContentSize(),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth().animateContentSize(),
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(e.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, if (open) "Свернуть" else "Развернуть")
+                Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, if (open) tr("Свернуть", "Collapse") else tr("Развернуть", "Expand"))
             }
             if (open) {
                 if (e.note.isNotEmpty()) {
@@ -228,18 +226,18 @@ internal fun ExploreTab(projects: List<Pair<String, String>>, modifier: Modifier
     val category = ExploreState.category.takeIf { it in categories } ?: categories.firstOrNull().orEmpty()
 
     LazyColumn(modifier, contentPadding = PaddingValues(Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
-        item { Text("Обзор", Modifier.padding(vertical = 12.dp), style = MaterialTheme.typography.headlineMedium) }
+        item { Text(tr("Шаблоны", "Templates"), Modifier.padding(vertical = 12.dp), style = MaterialTheme.typography.headlineMediumEmphasized) }
         item { SectionTabs() }
         when (ExploreState.section) {
             Section.PRESETS -> {
                 item {
                     Text(
-                        "Коснитесь шаблона и выберите проект: код подстроится под его версию и загрузчик.",
+                        tr("Коснитесь шаблона и выберите проект: код подстроится под его версию и загрузчик.", "Tap a template and pick a project: the code adapts to its version and loader."),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 itemsIndexed(PresetKind.values().toList()) { i, k ->
-                    Box(Modifier.appear(i).pressScale()) { ActionCard(presetIcon(k), k.label, k.hint) { picking = k } }
+                    Box(Modifier) { ActionCard(presetIcon(k), k.label, k.hint) { picking = k } }
                 }
             }
             Section.EXAMPLES -> {
@@ -249,7 +247,7 @@ internal fun ExploreTab(projects: List<Pair<String, String>>, modifier: Modifier
                             ExploreState.loader = it
                         }
                         Box {
-                            FilledTonalButton(onClick = { versionMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                            FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { versionMenu = true }, modifier = Modifier.fillMaxWidth()) {
                                 Text("Minecraft ${entry?.mc.orEmpty()}")
                                 Spacer(Modifier.width(8.dp))
                                 Icon(Icons.Rounded.ExpandMore, null)
@@ -279,10 +277,10 @@ internal fun ExploreTab(projects: List<Pair<String, String>>, modifier: Modifier
     picking?.let { kind ->
         AlertDialog(
             onDismissRequest = { picking = null },
-            title = { Text("В какой проект добавить?") },
+            title = { Text(tr("В какой проект добавить?", "Add to which project?")) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    if (projects.isEmpty()) Text("Проектов пока нет. Сначала создайте проект.")
+                    if (projects.isEmpty()) Text(tr("Проектов пока нет. Сначала создайте проект.", "No projects yet. Create one first."))
                     projects.forEach { (id, name) ->
                         TextButton(onClick = {
                             picking = null
@@ -294,9 +292,9 @@ internal fun ExploreTab(projects: List<Pair<String, String>>, modifier: Modifier
                 }
             },
             confirmButton = {
-                if (projects.isEmpty()) TextButton(onClick = { picking = null; onNewProject() }) { Text("Новый проект") }
+                if (projects.isEmpty()) TextButton(onClick = { picking = null; onNewProject() }) { Text(tr("Новый проект", "New project")) }
             },
-            dismissButton = { TextButton(onClick = { picking = null }) { Text("Отмена") } },
+            dismissButton = { TextButton(onClick = { picking = null }) { Text(tr("Отмена", "Cancel")) } },
         )
     }
 }

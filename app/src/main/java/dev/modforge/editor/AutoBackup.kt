@@ -1,5 +1,6 @@
 package dev.modforge.editor
 
+import dev.modforge.tr
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
@@ -31,7 +32,7 @@ object AutoBackup {
     @Synchronized
     fun beforeOverwrite(context: Context) {
         val time = SimpleDateFormat("yyyy-MM-dd-HHmmss", Locale.US).format(Date())
-        if (!save(context, "$SAFETY$time.zip", SAFETY, 5)) throw IOException("не удалось сохранить копию, проект не тронут")
+        if (!save(context, "$SAFETY$time.zip", SAFETY, 5)) throw IOException(tr("не удалось сохранить копию, проект не тронут", "couldn't save a backup, the project wasn't touched"))
     }
 
     private fun prefs(context: Context) = context.getSharedPreferences("auto_backup", Context.MODE_PRIVATE)
@@ -56,7 +57,7 @@ object AutoBackup {
         val resolver = context.contentResolver
         val prefs = prefs(context)
         fun write(uri: Uri) {
-            val out = resolver.openOutputStream(uri, "wt") ?: throw IOException("нет доступа")
+            val out = resolver.openOutputStream(uri, "wt") ?: throw IOException(tr("нет доступа", "no access"))
             out.use { o -> source.inputStream().use { it.copyTo(o) } }
         }
         val old = prefs.getString("uri_$name", null)?.let(Uri::parse)
@@ -66,7 +67,7 @@ object AutoBackup {
             put(MediaStore.Downloads.MIME_TYPE, "application/zip")
             put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/ModForge")
         }
-        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: throw IOException("нет доступа")
+        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: throw IOException(tr("нет доступа", "no access"))
         write(uri)
         val edit = prefs.edit().putString("uri_$name", uri.toString())
         prefs.all.keys.filter { it.startsWith("uri_$group") && it != "uri_$name" }.sortedDescending().drop(keep - 1).forEach { key ->

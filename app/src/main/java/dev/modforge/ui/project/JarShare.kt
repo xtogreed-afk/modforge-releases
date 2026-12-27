@@ -1,5 +1,6 @@
 package dev.modforge.ui.project
 
+import dev.modforge.tr
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -15,8 +16,8 @@ internal fun shareJar(ctx: Context, jar: File) {
             .putExtra(Intent.EXTRA_STREAM, uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         send.clipData = ClipData.newRawUri(jar.name, uri)
-        ctx.startActivity(Intent.createChooser(send, "Отправить ${jar.name}"))
+        ctx.startActivity(Intent.createChooser(send, tr("Отправить ${jar.name}", "Send ${jar.name}")))
     }.onFailure {
-        Toast.makeText(ctx, "Не удалось отправить: ${it.message ?: it.javaClass.simpleName}", Toast.LENGTH_LONG).show()
+        Toast.makeText(ctx, tr("Не удалось отправить: ${it.message ?: it.javaClass.simpleName}", "Couldn't send: ${it.message ?: it.javaClass.simpleName}"), Toast.LENGTH_LONG).show()
     }
 }

@@ -1,7 +1,6 @@
 package dev.modforge.notify
 
-import dev.modforge.R
-import androidx.compose.ui.res.stringResource
+import dev.modforge.tr
 import android.content.Context
 import android.os.Handler
 import android.widget.Toast
@@ -23,6 +22,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import dev.modforge.net.Http
+import java.net.HttpURLConnection
+import java.net.URL
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
@@ -32,7 +33,9 @@ import kotlin.concurrent.thread
 
 object AppUpdate {
     const val EXTRA = "show_update"
-    private const val LATEST = "https://api.github.com/repos/xtogreed-afk/modforge-releases/releases/latest"
+    private const val REPO = "xtogreed-afk/modforge-releases"
+    private const val LATEST = "https://api.github.com/repos/$REPO/releases/latest"
+    private const val LATEST_PAGE = "https://github.com/$REPO/releases/latest"
 
     class Info(val version: String, val notes: String, val url: String)
 
@@ -40,7 +43,27 @@ object AppUpdate {
 
     var progress by mutableStateOf<Float?>(null)
 
-    private fun latest(app: Context): Info? {
+    private fun latest(app: Context): Info? = runCatching { fromApi(app) }
+        .getOrElse { error -> runCatching { fromPage(app) }.getOrElse { throw error } }
+
+    private fun fromPage(app: Context): Info? {
+        val c = URL(LATEST_PAGE).openConnection() as HttpURLConnection
+        val location = try {
+            c.connectTimeout = 20_000
+            c.readTimeout = 20_000
+            c.instanceFollowRedirects = false
+            c.getHeaderField("Location").orEmpty()
+        } finally {
+            c.disconnect()
+        }
+        require("/releases/tag/v" in location) { "no release" }
+        val version = location.substringAfterLast("/releases/tag/v")
+        val current = app.packageManager.getPackageInfo(app.packageName, 0).versionName.orEmpty()
+        if (!isNewer(version, current)) return null
+        return Info(version, "", "https://github.com/$REPO/releases/download/v$version/ModForge-$version.apk")
+    }
+
+    private fun fromApi(app: Context): Info? {
         val current = app.packageManager.getPackageInfo(app.packageName, 0).versionName.orEmpty()
         val release = Json.parseToJsonElement(Http.get(LATEST)).jsonObject
         val version = release.getValue("tag_name").jsonPrimitive.content.removePrefix("v")
@@ -58,8 +81,8 @@ object AppUpdate {
         }
         thread {
             runCatching { latest(app) }
-                .onSuccess { if (it != null) pending = it else say(app.getString(R.string.update_latest)) }
-                .onFailure { say(app.getString(R.string.update_check_failed)) }
+                .onSuccess { if (it != null) pending = it else say(tr("Установлена последняя версия", "You have the latest version")) }
+                .onFailure { say(tr("Не удалось проверить обновления", "Could not check for updates")) }
         }
     }
 
@@ -85,21 +108,21 @@ fun UpdateDialog() {
     val progress = AppUpdate.progress
     AlertDialog(
         onDismissRequest = { if (AppUpdate.progress == null) AppUpdate.pending = null },
-        title = { Text(stringResource(R.string.update_title, info.version)) },
+        title = { Text(tr("Доступна версия ${info.version}", "Version ${info.version} is available")) },
         text = {
             Column {
                 Text(info.notes, Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()))
                 if (progress != null) {
                     LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp))
-                    Text(stringResource(R.string.update_downloading, (progress * 100).toInt()), Modifier.padding(top = 8.dp))
+                    Text(tr("Скачиваю: ${(progress * 100).toInt()}%", "Downloading: ${(progress * 100).toInt()}%"), Modifier.padding(top = 8.dp))
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = { ApkInstaller.start(context, info.url) }, enabled = progress == null) { Text(stringResource(R.string.update_now)) }
+            TextButton(onClick = { ApkInstaller.start(context, info.url) }, enabled = progress == null) { Text(tr("Обновить", "Update")) }
         },
         dismissButton = {
-            TextButton(onClick = { AppUpdate.pending = null }, enabled = progress == null) { Text(stringResource(R.string.update_later)) }
+            TextButton(onClick = { AppUpdate.pending = null }, enabled = progress == null) { Text(tr("Позже", "Later")) }
         },
     )
 }

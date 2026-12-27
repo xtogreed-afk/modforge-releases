@@ -1,20 +1,19 @@
 package dev.modforge.generator
 
+import dev.modforge.tr
 import dev.modforge.data.Mc
 
 enum class PresetKind(val label: String, val isBlock: Boolean, val hint: String) {
-    ORE("Руда с генерацией в мире", true, "Блок руды, лут (шёлк даёт блок, иначе предмет с удачей), плавка и генерация в мире"),
-    SLAB("Плита", true, "Блок-плита с blockstate (низ, верх, двойная), лут (двойная даёт 2), рецепт и камнерез"),
-    STAIRS("Лестница", true, "Блок-лестница с blockstate на 40 вариантов, лут, рецепт и камнерез"),
-    FOOD("Еда", false, "Предмет с сытностью и насыщением, модель"),
+    ORE(tr("Руда с генерацией в мире", "Ore with world generation"), true, tr("Блок руды, лут (шёлк даёт блок, иначе предмет с удачей), плавка и генерация в мире", "Ore block, loot (Silk Touch drops block, else item with Fortune), smelting and world generation")),
+    SLAB(tr("Плита", "Slab"), true, tr("Блок-плита с blockstate (низ, верх, двойная), лут (двойная даёт 2), рецепт и камнерез", "Slab block with blockstate (bottom, top, double), loot (double drops 2), recipe and stonecutter")),
+    STAIRS(tr("Лестница", "Stairs"), true, tr("Блок-лестница с blockstate на 40 вариантов, лут, рецепт и камнерез", "Stairs block with a 40-variant blockstate, loot, recipe and stonecutter")),
+    FOOD(tr("Еда", "Food"), false, tr("Предмет с сытностью и насыщением, модель", "Item with nutrition and saturation, model")),
 }
 
 data class PresetDraft(
     val kind: PresetKind,
     val name: String,
-
     val base: String = "",
-
     val dropItem: String = "",
     val dropMin: Int = 1,
     val dropMax: Int = 1,
@@ -40,26 +39,26 @@ object PresetWriter {
     private val NAME = Regex("^[a-z][a-z0-9_]{0,63}$")
 
     fun checkName(name: String): String? =
-        if (NAME.matches(name)) null else "Имя: a-z, 0-9, _; начинается с буквы (до 64 символов)"
+        if (NAME.matches(name)) null else tr("Имя: a-z, 0-9, _; начинается с буквы (до 64 символов)", "Name: a-z, 0-9, _; starts with a letter (up to 64 characters)")
 
     fun validate(d: PresetDraft): String? {
         checkName(d.name)?.let { return it }
         when (d.kind) {
             PresetKind.ORE -> {
-                RecipeWriter.checkId(d.dropItem, allowTag = false)?.let { return "Что выпадает: $it" }
-                if (d.dropMin !in 1..64 || d.dropMax !in 1..64) return "Количество от 1 до 64"
-                if (d.dropMax < d.dropMin) return "Максимум меньше минимума"
+                RecipeWriter.checkId(d.dropItem, allowTag = false)?.let { return tr("Что выпадает: $it", "Drop: $it") }
+                if (d.dropMin !in 1..64 || d.dropMax !in 1..64) return tr("Количество от 1 до 64", "Amount must be 1 to 64")
+                if (d.dropMax < d.dropMin) return tr("Максимум меньше минимума", "Maximum is less than minimum")
                 WorldGenWriter.validate(OreGen(d.name, d.veinSize, d.veinsPerChunk, d.minY, d.maxY))?.let { return it }
             }
             PresetKind.SLAB, PresetKind.STAIRS -> {
-                RecipeWriter.checkId(d.base, allowTag = false)?.let { return "Основа: $it" }
+                RecipeWriter.checkId(d.base, allowTag = false)?.let { return tr("Основа: $it", "Base: $it") }
                 val path = RecipeWriter.normalize(d.base).substringAfter(':')
-                if (!Regex("^[a-z0-9_]+$").matches(path)) return "Основа: имя блока без «/» и точек"
-                if (path == d.name) return "Имя не может совпадать с основой"
+                if (!Regex("^[a-z0-9_]+$").matches(path)) return tr("Основа: имя блока без «/» и точек", "Base: block name without “/” or dots")
+                if (path == d.name) return tr("Имя не может совпадать с основой", "Name can't be the same as the base")
             }
             PresetKind.FOOD -> {
-                if (d.nutrition !in 0..20) return "Сытность от 0 до 20"
-                if (!(d.saturation in 0f..10f)) return "Насыщение от 0 до 10"
+                if (d.nutrition !in 0..20) return tr("Сытность от 0 до 20", "Nutrition must be 0 to 20")
+                if (!(d.saturation in 0f..10f)) return tr("Насыщение от 0 до 10", "Saturation must be 0 to 10")
             }
         }
         return null
@@ -111,8 +110,8 @@ object PresetWriter {
         val gen = OreGen(d.name, d.veinSize, d.veinsPerChunk, d.minY, d.maxY)
         files += WorldGenWriter.files(modId, loaderId, gen)
         val notes = mutableListOf<String>()
-        if (loaderId == "quilt") notes += "Quilt: генерация подключена через Fabric API (BiomeModifications). Если в сборке нет biome-api, подключите quilt-biome-api."
-        notes += "Руда заменяет только камень (тег stone_ore_replaceables). Глубинный сланец и нижний мир потребуют второй цели в configured_feature."
+        if (loaderId == "quilt") notes += tr("Quilt: генерация подключена через Fabric API (BiomeModifications). Если в сборке нет biome-api, подключите quilt-biome-api.", "Quilt: generation is hooked up via Fabric API (BiomeModifications). If the build lacks biome-api, add quilt-biome-api.")
+        notes += tr("Руда заменяет только камень (тег stone_ore_replaceables). Глубинный сланец и нижний мир потребуют второй цели в configured_feature.", "The ore replaces only stone (tag stone_ore_replaceables). Deepslate and the Nether need a second target in configured_feature.")
         return PresetPlan(
             reg = RegDraft(RegKind.BLOCK, d.name, hardness = 3.0f, resistance = 3.0f, requiresTool = true),
             files = files,
@@ -210,7 +209,6 @@ object PresetWriter {
         val v = LinkedHashMap<String, Any?>()
         if (!bottom) v["x"] = 180
         if (y != 0) v["y"] = y
-
         if (!bottom || y != 0) v["uvlock"] = true
         v["model"] = model
         return v
@@ -261,9 +259,9 @@ object PresetWriter {
     private fun baseNotes(modId: String, base: String): List<String> {
         val n = RecipeWriter.normalize(base)
         return if (n.substringBefore(':') == modId) {
-            listOf("Текстура и вид двойной плиты берутся у блока «${n.substringAfter(':')}»: у него должна быть модель block/${n.substringAfter(':')}.")
+            listOf(tr("Текстура и вид двойной плиты берутся у блока «${n.substringAfter(':')}»: у него должна быть модель block/${n.substringAfter(':')}.", "The double slab's texture and look come from block “${n.substringAfter(':')}”: it needs a model block/${n.substringAfter(':')}."))
         } else {
-            listOf("Текстура взята у «$n». Подходит для блоков с одной текстурой на все грани; для брёвен и подобных нужна своя.")
+            listOf(tr("Текстура взята у «$n». Подходит для блоков с одной текстурой на все грани; для брёвен и подобных нужна своя.", "Texture taken from “$n”. Works for blocks with one texture on all faces; logs and similar need their own."))
         }
     }
 

@@ -1,5 +1,6 @@
 package dev.modforge.notify
 
+import dev.modforge.tr
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -48,13 +49,13 @@ object Notifications {
     private const val CH_MDK_DONE = "mdk_done_v2"
     private const val ID_MDK = 4201
     private const val ID_VERSIONS = 4300
-    private val NAMES = linkedMapOf("fabric" to "Fabric", "forge" to "Forge", "neoforge" to "NeoForge", "quilt" to "Quilt")
+    private val NAMES = linkedMapOf("fabric" to "Fabric", "forge" to "Forge", "neoforge" to "NeoForge")
 
     private fun channels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CH_VERSIONS, "Новые версии игры", NotificationManager.IMPORTANCE_HIGH))
-        nm.createNotificationChannel(NotificationChannel(CH_MDK, "Ход загрузки MDK", NotificationManager.IMPORTANCE_LOW))
-        nm.createNotificationChannel(NotificationChannel(CH_MDK_DONE, "MDK скачан", NotificationManager.IMPORTANCE_HIGH))
+        nm.createNotificationChannel(NotificationChannel(CH_VERSIONS, tr("Новые версии игры", "New game versions"), NotificationManager.IMPORTANCE_HIGH))
+        nm.createNotificationChannel(NotificationChannel(CH_MDK, tr("Ход загрузки MDK", "MDK download progress"), NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(CH_MDK_DONE, tr("MDK скачан", "MDK downloaded"), NotificationManager.IMPORTANCE_HIGH))
         nm.deleteNotificationChannel("mdk_done")
     }
 
@@ -64,7 +65,6 @@ object Notifications {
         try {
             m.notify(id, b.setSmallIcon(R.drawable.ic_stat_build).setContentIntent(BuildNotifier.openApp(ctx)).build())
         } catch (_: SecurityException) {
-
         }
     }
 
@@ -84,7 +84,7 @@ object Notifications {
     fun onPush(ctx: Context, loaderId: String, versions: List<String>) {
         val prefs = NotifyPrefs(ctx)
         if (loaderId == Push.TEST) {
-            if (prefs.testPush) newVersion(ctx, loaderId, "Проверка", versions)
+            if (prefs.testPush) newVersion(ctx, loaderId, tr("Проверка", "Test"), versions)
             return
         }
         val name = NAMES[loaderId] ?: return
@@ -95,11 +95,11 @@ object Notifications {
 
     private fun newVersion(ctx: Context, loaderId: String, name: String, versions: List<String>) {
         channels(ctx)
-        val text = "Доступна Minecraft " + versions.joinToString(", ")
+        val text = tr("Доступна Minecraft ", "Now available: Minecraft ") + versions.joinToString(", ")
         show(
             ctx, ID_VERSIONS + NAMES.keys.indexOf(loaderId) + 1,
             NotificationCompat.Builder(ctx, CH_VERSIONS)
-                .setContentTitle("$name: новая версия")
+                .setContentTitle(tr("$name: новая версия", "$name: new version"))
                 .setContentText(text)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(text))
                 .setAutoCancel(true),
@@ -108,11 +108,11 @@ object Notifications {
 
     fun backupProgress(ctx: Context, done: Int, total: Int, label: String) {
         ctx.getSystemService(NotificationManager::class.java)
-            .createNotificationChannel(NotificationChannel("backup", "Ход бэкапа", NotificationManager.IMPORTANCE_LOW))
+            .createNotificationChannel(NotificationChannel("backup", tr("Ход бэкапа", "Backup progress"), NotificationManager.IMPORTANCE_LOW))
         show(
             ctx, 4502,
             NotificationCompat.Builder(ctx, "backup")
-                .setContentTitle("Делаю бэкап")
+                .setContentTitle(tr("Делаю бэкап", "Backing up"))
                 .setContentText(label)
                 .setProgress(total, done, false)
                 .setOnlyAlertOnce(true)
@@ -123,25 +123,25 @@ object Notifications {
     fun backupDone(ctx: Context, text: String) {
         NotificationManagerCompat.from(ctx).cancel(4502)
         ctx.getSystemService(NotificationManager::class.java)
-            .createNotificationChannel(NotificationChannel("backup_done", "Бэкап готов", NotificationManager.IMPORTANCE_HIGH))
-        show(ctx, 4503, NotificationCompat.Builder(ctx, "backup_done").setContentTitle("Бэкап").setContentText(text).setAutoCancel(true))
+            .createNotificationChannel(NotificationChannel("backup_done", tr("Бэкап готов", "Backup complete"), NotificationManager.IMPORTANCE_HIGH))
+        show(ctx, 4503, NotificationCompat.Builder(ctx, "backup_done").setContentTitle(tr("Бэкап", "Backup")).setContentText(text).setAutoCancel(true))
     }
 
     fun note(ctx: Context, text: String) {
         ctx.getSystemService(NotificationManager::class.java)
-            .createNotificationChannel(NotificationChannel("note", "Сообщения ModForge", NotificationManager.IMPORTANCE_HIGH))
+            .createNotificationChannel(NotificationChannel("note", tr("Сообщения ModForge", "ModForge messages"), NotificationManager.IMPORTANCE_HIGH))
         show(ctx, 4505, NotificationCompat.Builder(ctx, "note").setContentTitle("ModForge").setContentText(text).setAutoCancel(true))
     }
 
     fun subscriptionEnding(ctx: Context): Boolean {
         if (!NotificationManagerCompat.from(ctx).areNotificationsEnabled()) return false
         ctx.getSystemService(NotificationManager::class.java)
-            .createNotificationChannel(NotificationChannel("subscription", "Подписка", NotificationManager.IMPORTANCE_DEFAULT))
+            .createNotificationChannel(NotificationChannel("subscription", tr("Подписка", "Subscription"), NotificationManager.IMPORTANCE_DEFAULT))
         show(
             ctx, 4500,
             NotificationCompat.Builder(ctx, "subscription")
-                .setContentTitle("Подписка скоро закончится")
-                .setContentText("Осталось не больше 3 дней")
+                .setContentTitle(tr("Подписка скоро закончится", "Subscription ending soon"))
+                .setContentText(tr("Осталось не больше 3 дней", "3 days or less left"))
                 .setAutoCancel(true),
         )
         return true
@@ -153,7 +153,7 @@ object Notifications {
         val prefs = ctx.getSharedPreferences("notify", Context.MODE_PRIVATE)
         if (prefs.getString("app_notified", null) == version) return
         ctx.getSystemService(NotificationManager::class.java)
-            .createNotificationChannel(NotificationChannel("app_update", ctx.getString(R.string.update_channel), NotificationManager.IMPORTANCE_HIGH))
+            .createNotificationChannel(NotificationChannel("app_update", tr("Обновления ModForge", "ModForge updates"), NotificationManager.IMPORTANCE_HIGH))
         val intent = Intent(ctx, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             .putExtra(AppUpdate.EXTRA, true)
@@ -163,8 +163,8 @@ object Notifications {
                 4501,
                 NotificationCompat.Builder(ctx, "app_update")
                     .setSmallIcon(R.drawable.ic_stat_build)
-                    .setContentTitle(ctx.getString(R.string.update_notify_title))
-                    .setContentText(ctx.getString(R.string.update_notify_text, version))
+                    .setContentTitle(tr("Вышло обновление ModForge", "ModForge update available"))
+                    .setContentText(tr("Версия $version", "Version $version"))
                     .setContentIntent(tap)
                     .setAutoCancel(true)
                     .build(),
@@ -174,7 +174,7 @@ object Notifications {
         }
     }
 
-    fun sample(ctx: Context) = newVersion(ctx, Push.TEST, "Проверка на телефоне", listOf("пробная"))
+    fun sample(ctx: Context) = newVersion(ctx, Push.TEST, tr("Проверка на телефоне", "Test on this phone"), listOf(tr("пробная", "test")))
 
     fun mdkProgress(ctx: Context, done: Int, total: Int, label: String) {
         if (!NotifyPrefs(ctx).mdk) return
@@ -182,11 +182,10 @@ object Notifications {
         show(
             ctx, ID_MDK,
             NotificationCompat.Builder(ctx, CH_MDK)
-                .setContentTitle("Скачиваю MDK")
+                .setContentTitle(tr("Скачиваю MDK", "Downloading MDK"))
                 .setContentText(label)
                 .setProgress(total, done, total == 0)
                 .setOnlyAlertOnce(true)
-
                 .setTimeoutAfter(10 * 60_000L),
         )
     }

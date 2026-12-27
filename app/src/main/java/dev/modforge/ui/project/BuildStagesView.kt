@@ -1,10 +1,9 @@
 package dev.modforge.ui.project
 
+import dev.modforge.tr
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -37,7 +36,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.modforge.build.BuildPhase
@@ -76,9 +74,9 @@ internal fun BuildHero(
                 }
             }
         }
-        Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-        Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 3)
-        Text(counter, style = MaterialTheme.typography.titleMedium, color = cs.primary)
+        Text(title, style = MaterialTheme.typography.headlineMediumEmphasized, textAlign = TextAlign.Center)
+        Text(subtitle, style = if (phase == BuildPhase.Success) MaterialTheme.typography.titleLargeEmphasized else MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 3)
+        Text(counter, style = MaterialTheme.typography.titleMediumEmphasized, color = cs.primary)
     }
 }
 
@@ -89,10 +87,11 @@ private fun SuccessBurst(play: Boolean, onPlayed: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val scale = remember { Animatable(if (play) 0.2f else 1f) }
     val burst = remember { Animatable(if (play) 0f else 1f) }
+    val spring = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
     LaunchedEffect(Unit) {
         if (play) {
             onPlayed()
-            scale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow))
+            scale.animateTo(1f, spring)
         }
     }
     LaunchedEffect(Unit) { if (burst.value < 1f) burst.animateTo(1f, tween(1600, easing = LinearOutSlowInEasing)) }
@@ -160,14 +159,14 @@ private fun StageCard(number: Int, stage: BuildStage) {
                 when (stage.state) {
                     StageState.Active -> ContainedLoadingIndicator(Modifier.size(36.dp))
                     StageState.Done -> Box(Modifier.size(36.dp).clip(CircleShape).background(cs.primary), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Check, "Готово", Modifier.size(20.dp), tint = cs.onPrimary)
+                        Icon(Icons.Rounded.Check, tr("Готово", "Done"), Modifier.size(20.dp), tint = cs.onPrimary)
                     }
-                    StageState.Failed -> Icon(Icons.Rounded.Close, "Ошибка", Modifier.size(28.dp))
-                    StageState.Waiting -> Text("$number", style = MaterialTheme.typography.titleMedium)
+                    StageState.Failed -> Icon(Icons.Rounded.Close, tr("Ошибка", "Error"), Modifier.size(28.dp))
+                    StageState.Waiting -> Text("$number", style = MaterialTheme.typography.titleMediumEmphasized)
                 }
             }
             Column {
-                Text(stage.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(stage.title, style = MaterialTheme.typography.titleMediumEmphasized)
                 stage.detail?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             }
         }

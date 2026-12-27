@@ -9,11 +9,9 @@ fun seedScheme(seed: Int, dark: Boolean): ColorScheme {
     val p = SeedPalette(seed)
     val s = SeedPalette(seed, scale = 0.33)
     val t = SeedPalette(seed, turn = 60.0, scale = 0.5)
-
     val n = SeedPalette(seed, scale = 0.3, maxChroma = 22.0)
     val v = SeedPalette(seed, scale = 0.4, maxChroma = 28.0)
     fun SeedPalette.c(tone: Int) = Color(tone(tone))
-
     fun SeedPalette.c(light: Int, night: Int) = c(if (dark) night else light)
 
     return (if (dark) darkColorScheme() else lightColorScheme()).copy(
@@ -27,6 +25,12 @@ fun seedScheme(seed: Int, dark: Boolean): ColorScheme {
         background = n.c(95, 10), onBackground = n.c(10, 90),
         surface = n.c(95, 10), onSurface = n.c(10, 90),
         surfaceVariant = v.c(88, 30), onSurfaceVariant = v.c(30, 80),
+        primaryFixed = p.c(90), primaryFixedDim = p.c(80),
+        onPrimaryFixed = p.c(10), onPrimaryFixedVariant = p.c(30),
+        secondaryFixed = s.c(90), secondaryFixedDim = s.c(80),
+        onSecondaryFixed = s.c(10), onSecondaryFixedVariant = s.c(30),
+        tertiaryFixed = t.c(90), tertiaryFixedDim = t.c(80),
+        onTertiaryFixed = t.c(10), onTertiaryFixedVariant = t.c(30),
         outline = v.c(48, 62), outlineVariant = v.c(76, 36),
         inverseSurface = n.c(20, 90), inverseOnSurface = n.c(95, 20),
         surfaceBright = n.c(98, 28), surfaceDim = n.c(84, 10),

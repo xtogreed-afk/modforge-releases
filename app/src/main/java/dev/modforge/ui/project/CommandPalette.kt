@@ -1,5 +1,7 @@
 package dev.modforge.ui.project
 
+import dev.modforge.ui.components.MfScreen
+import dev.modforge.tr
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -61,7 +63,6 @@ internal fun CommandPalette(
     }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
-
         withFrameNanos { }
         runCatching { focus.requestFocus() }
     }
@@ -82,18 +83,18 @@ internal fun CommandPalette(
     }
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        ToolSurface(onClose) {
-            Column(Modifier.fillMaxSize()) {
+        MfScreen(tr("Поиск и команды", "Search and commands"), onClose) { insets ->
+            Column(Modifier.fillMaxSize().padding(insets)) {
                 OutlinedTextField(
                     value = query, onValueChange = { query = it }, singleLine = true, shape = CircleShape,
-                    placeholder = { Text("Файл или команда") },
+                    placeholder = { Text(tr("Файл или команда", "File or command")) },
                     leadingIcon = { Icon(Icons.Rounded.Search, null) },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go, autoCorrectEnabled = false),
                     keyboardActions = KeyboardActions(onGo = { rows.firstOrNull()?.let(::pick) }),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.l).focusRequester(focus),
                 )
                 if (rows.isEmpty()) {
-                    Text("Ничего не найдено", Modifier.padding(Spacing.xl), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr("Ничего не найдено", "Nothing found"), Modifier.padding(Spacing.xl), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 LazyColumn(Modifier.weight(1f)) {
                     items(rows) { row ->

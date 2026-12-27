@@ -1,5 +1,6 @@
 package dev.modforge.generator
 
+import dev.modforge.tr
 import dev.modforge.data.Mc
 import java.io.File
 
@@ -29,9 +30,9 @@ data class Snippet(
 
 object SnippetLibrary {
     const val CAT_MIXIN = "Mixin"
-    const val CAT_EVENTS = "События"
-    const val CAT_CODE = "Код"
-    const val CAT_USER = "Мои"
+    val CAT_EVENTS = tr("События", "Events")
+    val CAT_CODE = tr("Код", "Code")
+    val CAT_USER = tr("Мои", "Mine")
 
     val CATEGORIES = listOf(CAT_MIXIN, CAT_EVENTS, CAT_CODE, CAT_USER)
 
@@ -44,69 +45,69 @@ object SnippetLibrary {
     fun builtin(c: SnippetCtx): List<Snippet> = mixin() + events(c) + code(c)
 
     private fun mixin(): List<Snippet> = listOf(
-        s("mx_class", "Класс миксина", SnippetLibrary.CAT_MIXIN, """
+        s("mx_class", tr("Класс миксина", "Mixin class"), SnippetLibrary.CAT_MIXIN, """
             @Mixin({{cursor}}.class)
             public abstract class ExampleMixin {
             }
-        """, listOf(M + "Mixin"), "Не забудьте записать класс в {{mod_id}}.mixins.json (меню «Создать… → Шаблоны Mixin» делает это сам)"),
-        s("mx_head", "@Inject: начало метода", CAT_MIXIN, """
+        """, listOf(M + "Mixin"), tr("Не забудьте записать класс в {{mod_id}}.mixins.json (меню «Создать… → Шаблоны Mixin» делает это сам)", "Remember to add the class to {{mod_id}}.mixins.json (“Create… → Mixin templates” does this automatically)")),
+        s("mx_head", tr("@Inject: начало метода", "@Inject: method start"), CAT_MIXIN, """
             @Inject(method = "{{cursor}}", at = @At("HEAD"))
             private void {{mod_id}}${'$'}onHead(CallbackInfo ci) {
             }
-        """, listOf(M + "injection.Inject", M + "injection.At", CB + "CallbackInfo"), "Параметры метода перечисляются перед CallbackInfo"),
-        s("mx_return", "@Inject: конец метода", CAT_MIXIN, """
+        """, listOf(M + "injection.Inject", M + "injection.At", CB + "CallbackInfo"), tr("Параметры метода перечисляются перед CallbackInfo", "Method parameters are listed before CallbackInfo")),
+        s("mx_return", tr("@Inject: конец метода", "@Inject: method end"), CAT_MIXIN, """
             @Inject(method = "{{cursor}}", at = @At("RETURN"))
             private void {{mod_id}}${'$'}onReturn(CallbackInfo ci) {
             }
         """, listOf(M + "injection.Inject", M + "injection.At", CB + "CallbackInfo")),
-        s("mx_cancel", "@Inject: отмена метода (void)", CAT_MIXIN, """
+        s("mx_cancel", tr("@Inject: отмена метода (void)", "@Inject: cancel method (void)"), CAT_MIXIN, """
             @Inject(method = "{{cursor}}", at = @At("HEAD"), cancellable = true)
             private void {{mod_id}}${'$'}onCancel(CallbackInfo ci) {
                 ci.cancel();
             }
         """, listOf(M + "injection.Inject", M + "injection.At", CB + "CallbackInfo")),
-        s("mx_cancel_ret", "@Inject: подмена результата", CAT_MIXIN, """
+        s("mx_cancel_ret", tr("@Inject: подмена результата", "@Inject: replace result"), CAT_MIXIN, """
             @Inject(method = "{{cursor}}", at = @At("HEAD"), cancellable = true)
             private void {{mod_id}}${'$'}onResult(CallbackInfoReturnable<Boolean> cir) {
                 cir.setReturnValue(false);
             }
-        """, listOf(M + "injection.Inject", M + "injection.At", CB + "CallbackInfoReturnable"), "Тип в <...> — упакованный тип результата метода (Integer вместо int)"),
-        s("mx_modvar", "@ModifyVariable: аргумент", CAT_MIXIN, """
+        """, listOf(M + "injection.Inject", M + "injection.At", CB + "CallbackInfoReturnable"), tr("Тип в <...> — упакованный тип результата метода (Integer вместо int)", "The type in <...> is the boxed return type of the method (Integer instead of int)")),
+        s("mx_modvar", tr("@ModifyVariable: аргумент", "@ModifyVariable: argument"), CAT_MIXIN, """
             @ModifyVariable(method = "{{cursor}}", at = @At("HEAD"), argsOnly = true, ordinal = 0)
             private int {{mod_id}}${'$'}modifyArg(int value) {
                 return value;
             }
-        """, listOf(M + "injection.ModifyVariable", M + "injection.At"), "ordinal — номер аргумента среди аргументов этого же типа"),
-        s("mx_modarg", "@ModifyArg: аргумент вызова", CAT_MIXIN, """
+        """, listOf(M + "injection.ModifyVariable", M + "injection.At"), tr("ordinal — номер аргумента среди аргументов этого же типа", "ordinal is the argument's index among arguments of the same type")),
+        s("mx_modarg", tr("@ModifyArg: аргумент вызова", "@ModifyArg: call argument"), CAT_MIXIN, """
             @ModifyArg(method = "{{cursor}}", at = @At(value = "INVOKE", target = ""), index = 0)
             private int {{mod_id}}${'$'}modifyCallArg(int value) {
                 return value;
             }
-        """, listOf(M + "injection.ModifyArg", M + "injection.At"), "В target нужен дескриптор вызываемого метода: Lпакет/Класс;имя(...)V"),
-        s("mx_modconst", "@ModifyConstant: число в коде", CAT_MIXIN, """
+        """, listOf(M + "injection.ModifyArg", M + "injection.At"), tr("В target нужен дескриптор вызываемого метода: Lпакет/Класс;имя(...)V", "target needs the called method's descriptor: Lpackage/Class;name(...)V")),
+        s("mx_modconst", tr("@ModifyConstant: число в коде", "@ModifyConstant: number in code"), CAT_MIXIN, """
             @ModifyConstant(method = "{{cursor}}", constant = @Constant(intValue = 0))
             private int {{mod_id}}${'$'}modifyConstant(int value) {
                 return value;
             }
         """, listOf(M + "injection.ModifyConstant", M + "injection.Constant")),
-        s("mx_redirect", "@Redirect: подмена вызова", CAT_MIXIN, """
+        s("mx_redirect", tr("@Redirect: подмена вызова", "@Redirect: replace call"), CAT_MIXIN, """
             @Redirect(method = "{{cursor}}", at = @At(value = "INVOKE", target = ""))
             private void {{mod_id}}${'$'}redirect() {
             }
-        """, listOf(M + "injection.Redirect", M + "injection.At"), "Первым параметром идёт объект, у которого вызывается метод; остальные — аргументы вызова"),
-        s("mx_shadow_field", "@Shadow: поле", CAT_MIXIN, """
+        """, listOf(M + "injection.Redirect", M + "injection.At"), tr("Первым параметром идёт объект, у которого вызывается метод; остальные — аргументы вызова", "The first parameter is the object the method is called on; the rest are the call arguments")),
+        s("mx_shadow_field", tr("@Shadow: поле", "@Shadow: field"), CAT_MIXIN, """
             @Shadow
             private int {{cursor}}field;
-        """, listOf(M + "Shadow"), "Имя и тип поля должны совпадать с полем целевого класса"),
-        s("mx_shadow_method", "@Shadow: метод", CAT_MIXIN, """
+        """, listOf(M + "Shadow"), tr("Имя и тип поля должны совпадать с полем целевого класса", "The field name and type must match the target class field")),
+        s("mx_shadow_method", tr("@Shadow: метод", "@Shadow: method"), CAT_MIXIN, """
             @Shadow
             protected abstract void {{cursor}}method();
         """, listOf(M + "Shadow")),
-        s("mx_unique", "@Unique: своё поле", CAT_MIXIN, """
+        s("mx_unique", tr("@Unique: своё поле", "@Unique: own field"), CAT_MIXIN, """
             @Unique
             private int {{mod_id}}${'$'}{{cursor}}counter;
-        """, listOf(M + "Unique"), "Поле добавляется в целевой класс; префикс с id мода защищает от конфликтов имён"),
-        s("mx_accessor", "Интерфейс @Accessor", CAT_MIXIN, """
+        """, listOf(M + "Unique"), tr("Поле добавляется в целевой класс; префикс с id мода защищает от конфликтов имён", "The field is added to the target class; the mod id prefix prevents name clashes")),
+        s("mx_accessor", tr("Интерфейс @Accessor", "@Accessor interface"), CAT_MIXIN, """
             @Mixin({{cursor}}.class)
             public interface ExampleAccessor {
                 @Accessor("field")
@@ -115,19 +116,19 @@ object SnippetLibrary {
                 @Accessor("field")
                 void {{mod_id}}${'$'}setField(int value);
             }
-        """, listOf(M + "Mixin", M + "gen.Accessor"), "Вызов: ((ExampleAccessor) (Object) объект).{{mod_id}}${'$'}getField()"),
-        s("mx_invoker", "Интерфейс @Invoker", CAT_MIXIN, """
+        """, listOf(M + "Mixin", M + "gen.Accessor"), tr("Вызов: ((ExampleAccessor) (Object) объект).{{mod_id}}${'$'}getField()", "Call: ((ExampleAccessor) (Object) object).{{mod_id}}${'$'}getField()")),
+        s("mx_invoker", tr("Интерфейс @Invoker", "@Invoker interface"), CAT_MIXIN, """
             @Mixin({{cursor}}.class)
             public interface ExampleInvoker {
                 @Invoker("method")
                 void {{mod_id}}${'$'}callMethod();
             }
         """, listOf(M + "Mixin", M + "gen.Invoker")),
-        s("mx_overwrite", "@Overwrite: заменить метод целиком", CAT_MIXIN, """
+        s("mx_overwrite", tr("@Overwrite: заменить метод целиком", "@Overwrite: replace whole method"), CAT_MIXIN, """
             @Overwrite
             public void {{cursor}}method() {
             }
-        """, listOf(M + "Overwrite"), "Последнее средство: два мода с @Overwrite на один метод конфликтуют. Лучше @Inject или @Redirect"),
+        """, listOf(M + "Overwrite"), tr("Последнее средство: два мода с @Overwrite на один метод конфликтуют. Лучше @Inject или @Redirect", "Last resort: two mods using @Overwrite on one method conflict. Prefer @Inject or @Redirect")),
     )
 
     private fun events(c: SnippetCtx): List<Snippet> {
@@ -141,42 +142,42 @@ object SnippetLibrary {
             c.fabricLike -> {
                 val r = if (c.yarn) "ActionResult" else "InteractionResult"
                 val rImport = if (c.yarn) "net.minecraft.util.ActionResult" else "net.minecraft.world.InteractionResult"
-                out += s("ev_server_start", "Сервер запущен", CAT_EVENTS, """
+                out += s("ev_server_start", tr("Сервер запущен", "Server started"), CAT_EVENTS, """
                     ServerLifecycleEvents.SERVER_STARTED.register(server -> {
                         {{cursor}}
                     });
-                """, listOf("net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents"), "Внутри onInitialize()")
-                out += s("ev_server_tick", "Тик сервера", CAT_EVENTS, """
+                """, listOf("net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents"), tr("Внутри onInitialize()", "Inside onInitialize()"))
+                out += s("ev_server_tick", tr("Тик сервера", "Server tick"), CAT_EVENTS, """
                     ServerTickEvents.END_SERVER_TICK.register(server -> {
                         {{cursor}}
                     });
-                """, listOf("net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents"), "Внутри onInitialize()")
-                out += s("ev_client_tick", "Тик клиента", CAT_EVENTS, """
+                """, listOf("net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents"), tr("Внутри onInitialize()", "Inside onInitialize()"))
+                out += s("ev_client_tick", tr("Тик клиента", "Client tick"), CAT_EVENTS, """
                     ClientTickEvents.END_CLIENT_TICK.register(client -> {
                         {{cursor}}
                     });
-                """, listOf("net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents"), "Только в клиентском классе мода (onInitializeClient)")
-                out += s("ev_join", "Игрок зашёл на сервер", CAT_EVENTS, """
+                """, listOf("net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents"), tr("Только в клиентском классе мода (onInitializeClient)", "Only in the mod's client class (onInitializeClient)"))
+                out += s("ev_join", tr("Игрок зашёл на сервер", "Player joined the server"), CAT_EVENTS, """
                     ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
                         {{cursor}}
                     });
-                """, listOf("net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents"), "Внутри onInitialize()")
-                out += s("ev_use_block", "Правый клик по блоку", CAT_EVENTS, """
+                """, listOf("net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents"), tr("Внутри onInitialize()", "Inside onInitialize()"))
+                out += s("ev_use_block", tr("Правый клик по блоку", "Right-click on block"), CAT_EVENTS, """
                     UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
                         {{cursor}}
                         return $r.PASS;
                     });
-                """, listOf("net.fabricmc.fabric.api.event.player.UseBlockCallback", rImport), "Внутри onInitialize()")
+                """, listOf("net.fabricmc.fabric.api.event.player.UseBlockCallback", rImport), tr("Внутри onInitialize()", "Inside onInitialize()"))
                 val commandCode = listOf(
                     "CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {",
                     "    dispatcher.register($cmd.literal(\"{{cursor}}command\")",
                     "            .executes(context -> {",
-                    "                context.getSource().$feedback(() -> $text.literal(\"Готово\"), false);",
+                    tr("                context.getSource().$feedback(() -> $text.literal(\"Готово\"), false);", "                context.getSource().$feedback(() -> $text.literal(\"Done\"), false);"),
                     "                return 1;",
                     "            }));",
                     "});",
                 ).joinToString("\n")
-                out += s("ev_command", "Команда", CAT_EVENTS, commandCode, listOf("net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback", cmdImport, textImport), "Внутри onInitialize()")
+                out += s("ev_command", tr("Команда", "Command"), CAT_EVENTS, commandCode, listOf("net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback", cmdImport, textImport), tr("Внутри onInitialize()", "Inside onInitialize()"))
             }
             c.isNeo || c.isForge -> {
                 val pkg = if (c.isNeo) "net.neoforged.neoforge" else "net.minecraftforge"
@@ -186,7 +187,6 @@ object SnippetLibrary {
                     bus7 -> "net.minecraftforge.eventbus.api.listener.SubscribeEvent"
                     else -> "net.minecraftforge.eventbus.api.SubscribeEvent"
                 }
-
                 val newAnno = c.isNeo && c.atLeast121
                 val annoImport = when {
                     newAnno -> "net.neoforged.fml.common.EventBusSubscriber"
@@ -196,7 +196,7 @@ object SnippetLibrary {
                 val anno = if (newAnno) "@EventBusSubscriber(modid = \"{{mod_id}}\")" else "@Mod.EventBusSubscriber(modid = \"{{mod_id}}\")"
                 val unsafeNeoTick = c.isNeo && Mc.compare(c.mcVersion, "1.20.5") >= 0 && !c.atLeast121
 
-                out += s("ev_join", "Игрок зашёл в мир", CAT_EVENTS, """
+                out += s("ev_join", tr("Игрок зашёл в мир", "Player joined the world"), CAT_EVENTS, """
                     $anno
                     public class ExampleEvents {
                         @SubscribeEvent
@@ -204,8 +204,8 @@ object SnippetLibrary {
                             {{cursor}}
                         }
                     }
-                """, listOf(annoImport, subscribe, "$pkg.event.entity.player.PlayerEvent"), "Отдельный класс; подписчик с @SubscribeEvent должен быть static")
-                out += s("ev_server_start", "Сервер запускается", CAT_EVENTS, """
+                """, listOf(annoImport, subscribe, "$pkg.event.entity.player.PlayerEvent"), tr("Отдельный класс; подписчик с @SubscribeEvent должен быть static", "Separate class; a @SubscribeEvent subscriber must be static"))
+                out += s("ev_server_start", tr("Сервер запускается", "Server starting"), CAT_EVENTS, """
                     $anno
                     public class ExampleEvents {
                         @SubscribeEvent
@@ -214,7 +214,7 @@ object SnippetLibrary {
                         }
                     }
                 """, listOf(annoImport, subscribe, "$pkg.event.server.ServerStartingEvent"))
-                out += s("ev_command", "Команда", CAT_EVENTS, """
+                out += s("ev_command", tr("Команда", "Command"), CAT_EVENTS, tr("""
                     $anno
                     public class ExampleCommands {
                         @SubscribeEvent
@@ -226,10 +226,22 @@ object SnippetLibrary {
                                     }));
                         }
                     }
-                """, listOf(annoImport, subscribe, "$pkg.event.RegisterCommandsEvent", "net.minecraft.commands.Commands", "net.minecraft.network.chat.Component"))
+                """, """
+                    $anno
+                    public class ExampleCommands {
+                        @SubscribeEvent
+                        public static void onRegisterCommands(RegisterCommandsEvent event) {
+                            event.getDispatcher().register(Commands.literal("{{cursor}}command")
+                                    .executes(context -> {
+                                        context.getSource().sendSuccess(() -> Component.literal("Done"), false);
+                                        return 1;
+                                    }));
+                        }
+                    }
+                """), listOf(annoImport, subscribe, "$pkg.event.RegisterCommandsEvent", "net.minecraft.commands.Commands", "net.minecraft.network.chat.Component"))
                 if (!unsafeNeoTick) {
                     if (c.isNeo && c.atLeast121) {
-                        out += s("ev_server_tick", "Тик сервера", CAT_EVENTS, """
+                        out += s("ev_server_tick", tr("Тик сервера", "Server tick"), CAT_EVENTS, """
                             $anno
                             public class ExampleTicks {
                                 @SubscribeEvent
@@ -239,7 +251,7 @@ object SnippetLibrary {
                             }
                         """, listOf(annoImport, subscribe, "net.neoforged.neoforge.event.tick.ServerTickEvent"))
                     } else if (bus7) {
-                        out += s("ev_server_tick", "Тик сервера", CAT_EVENTS, """
+                        out += s("ev_server_tick", tr("Тик сервера", "Server tick"), CAT_EVENTS, """
                             $anno
                             public class ExampleTicks {
                                 @SubscribeEvent
@@ -249,7 +261,7 @@ object SnippetLibrary {
                             }
                         """, listOf(annoImport, subscribe, "$pkg.event.TickEvent"))
                     } else {
-                        out += s("ev_server_tick", "Тик сервера", CAT_EVENTS, """
+                        out += s("ev_server_tick", tr("Тик сервера", "Server tick"), CAT_EVENTS, """
                             $anno
                             public class ExampleTicks {
                                 @SubscribeEvent
@@ -270,11 +282,11 @@ object SnippetLibrary {
     private fun code(c: SnippetCtx): List<Snippet> {
         val out = ArrayList<Snippet>()
         if (c.fabricLike) {
-            out += s("cd_logger", "Логгер", CAT_CODE, """
+            out += s("cd_logger", tr("Логгер", "Logger"), CAT_CODE, """
                 private static final Logger LOGGER = LoggerFactory.getLogger("{{mod_id}}");
             """, listOf("org.slf4j.Logger", "org.slf4j.LoggerFactory"))
         } else {
-            out += s("cd_logger", "Логгер", CAT_CODE, """
+            out += s("cd_logger", tr("Логгер", "Logger"), CAT_CODE, """
                 private static final Logger LOGGER = LogUtils.getLogger();
             """, listOf("org.slf4j.Logger", "com.mojang.logging.LogUtils"))
         }
@@ -288,22 +300,22 @@ object SnippetLibrary {
             c.atLeast121 -> "$mojId.fromNamespaceAndPath(\"{{mod_id}}\", \"{{cursor}}name\")"
             else -> "new ResourceLocation(\"{{mod_id}}\", \"{{cursor}}name\")"
         }
-        out += s("cd_id", "Идентификатор мода", CAT_CODE, idCall, listOf(idImport), "Тип: $idClass")
+        out += s("cd_id", tr("Идентификатор мода", "Mod identifier"), CAT_CODE, idCall, listOf(idImport), tr("Тип: $idClass", "Type: $idClass"))
 
         val msg = when {
             c.yarn -> "player.sendMessage(Text.literal(\"{{cursor}}\"), false);"
             Mc.isYearBased(c.mcVersion) -> "player.sendSystemMessage(Component.literal(\"{{cursor}}\"));"
             else -> "player.displayClientMessage(Component.literal(\"{{cursor}}\"), false);"
         }
-        out += s("cd_message", "Сообщение игроку", CAT_CODE, msg, listOf(if (c.yarn) "net.minecraft.text.Text" else "net.minecraft.network.chat.Component"), "Нужна переменная player")
+        out += s("cd_message", tr("Сообщение игроку", "Message to player"), CAT_CODE, msg, listOf(if (c.yarn) "net.minecraft.text.Text" else "net.minecraft.network.chat.Component"), tr("Нужна переменная player", "Requires a player variable"))
 
-        out += s("cd_try", "Обернуть выделенное в try/catch", CAT_CODE, """
+        out += s("cd_try", tr("Обернуть выделенное в try/catch", "Wrap selection in try/catch"), CAT_CODE, """
             try {
                 {{selection}}
             } catch (Exception e) {
                 {{cursor}}
             }
-        """, note = "Сначала выделите код")
+        """, note = tr("Сначала выделите код", "Select some code first"))
         return out
     }
 
@@ -365,15 +377,12 @@ object SnippetLibrary {
         var b = maxOf(selStart, selEnd).coerceIn(0, text.length)
         val lineStart = text.lastIndexOf('\n', a - 1) + 1
         val indent = text.substring(lineStart).takeWhile { it == ' ' || it == '\t' }
-
         if (a == b && a < lineStart + indent.length) { a = lineStart + indent.length; b = a }
         val startsLine = text.substring(lineStart, a).isBlank()
-
         val selected = (if (startsLine) text.substring(lineStart, a) else "") + text.substring(a, b)
         val r = resolve(snippet.body, c, indent, selected)
         var inserted = r.text
         val restBlank = text.substring(b).substringBefore('\n').isBlank()
-
         if (startsLine && !restBlank && inserted.contains('\n')) inserted += "\n" + indent
         var out = text.substring(0, a) + inserted + text.substring(b)
         var cursor = a + r.cursor
@@ -392,14 +401,14 @@ class SnippetStore(private val file: File) {
         private val IMPORT = Regex("""^\s*import\s+([A-Za-z_][\w.]*)\s*;\s*$""")
 
         fun checkTitle(t: String): String? = when {
-            t.isBlank() -> "Введите название"
-            t.length > 60 -> "Название не длиннее 60 символов"
+            t.isBlank() -> tr("Введите название", "Enter a name")
+            t.length > 60 -> tr("Название не длиннее 60 символов", "Name must be 60 characters or fewer")
             else -> null
         }
 
         fun checkBody(b: String): String? = when {
-            b.isBlank() -> "Текст пуст"
-            b.length > 20000 -> "Текст не длиннее 20000 символов"
+            b.isBlank() -> tr("Текст пуст", "Text is empty")
+            b.length > 20000 -> tr("Текст не длиннее 20000 символов", "Text must be 20000 characters or fewer")
             else -> null
         }
 
@@ -457,8 +466,8 @@ class SnippetStore(private val file: File) {
         val (imports, body) = split(rawBody)
         checkBody(body)?.let { return it }
         val list = load()
-        if (list.size >= MAX) return "Своих сниппетов уже $MAX"
-        if (list.any { it.title.equals(title.trim(), ignoreCase = true) }) return "Сниппет с таким названием уже есть"
+        if (list.size >= MAX) return tr("Своих сниппетов уже $MAX", "You already have $MAX custom snippets")
+        if (list.any { it.title.equals(title.trim(), ignoreCase = true) }) return tr("Сниппет с таким названием уже есть", "A snippet with this name already exists")
         write(list + Snippet("u$now", title.trim(), SnippetLibrary.CAT_USER, body, imports, user = true))
         return null
     }

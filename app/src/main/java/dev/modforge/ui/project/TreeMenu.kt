@@ -1,5 +1,6 @@
 package dev.modforge.ui.project
 
+import dev.modforge.tr
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -36,7 +37,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import dev.modforge.editor.FileOps
 
 class TreeActions(
-
     val clipSummary: () -> String?,
     val onNew: (dir: String, isDir: Boolean) -> Unit,
     val onCut: (rel: String) -> Unit,
@@ -50,7 +50,6 @@ class TreeActions(
     val onImport: (dir: String) -> Unit,
     val onExport: (rel: String) -> Unit,
     val onDelete: (rel: String) -> Unit,
-
     val onSelect: (rel: String) -> Unit,
 )
 
@@ -66,44 +65,43 @@ fun TreeMenu(rel: String, isDir: Boolean, a: TreeActions, onDismiss: () -> Unit)
 
     DropdownMenu(expanded = true, onDismissRequest = onDismiss) {
         if (page != Page.Main) {
-            MenuRow("Назад", Icons.AutoMirrored.Rounded.ArrowBack) { page = Page.Main }
+            MenuRow(tr("Назад", "Back"), Icons.AutoMirrored.Rounded.ArrowBack) { page = Page.Main }
             HorizontalDivider()
         }
-
         if (FileOps.isService(rel)) {
-            MenuRow("Относительный путь", Icons.Rounded.Link, sub = rel) { act { a.onCopyPath(rel) } }
-            MenuRow(if (isDir) "Имя папки" else "Имя файла", Icons.Rounded.Link, sub = name) { act { a.onCopyPath(name) } }
+            MenuRow(tr("Относительный путь", "Relative path"), Icons.Rounded.Link, sub = rel) { act { a.onCopyPath(rel) } }
+            MenuRow(if (isDir) tr("Имя папки", "Folder name") else tr("Имя файла", "File name"), Icons.Rounded.Link, sub = name) { act { a.onCopyPath(name) } }
         } else when (page) {
             Page.Main -> {
-                MenuRow("Выбрать", Icons.Rounded.CheckCircle) { act { a.onSelect(rel) } }
-                MenuRow("Создать", Icons.Rounded.Add, more = true) { page = Page.New }
-                MenuRow("Правка", Icons.Rounded.Edit, more = true) { page = Page.Edit }
-                MenuRow("Организовать", Icons.Rounded.Folder, more = true) { page = Page.Organize }
+                MenuRow(tr("Выбрать", "Select"), Icons.Rounded.CheckCircle) { act { a.onSelect(rel) } }
+                MenuRow(tr("Создать", "New"), Icons.Rounded.Add, more = true) { page = Page.New }
+                MenuRow(tr("Правка", "Edit"), Icons.Rounded.Edit, more = true) { page = Page.Edit }
+                MenuRow(tr("Организовать", "Organize"), Icons.Rounded.Folder, more = true) { page = Page.Organize }
                 HorizontalDivider()
-                MenuRow("Удалить", Icons.Rounded.Delete, danger = true) { act { a.onDelete(rel) } }
+                MenuRow(tr("Удалить", "Delete"), Icons.Rounded.Delete, danger = true) { act { a.onDelete(rel) } }
             }
             Page.New -> {
-                MenuRow("Файл", Icons.AutoMirrored.Rounded.NoteAdd) { act { a.onNew(dir, false) } }
-                MenuRow("Папка", Icons.Rounded.CreateNewFolder) { act { a.onNew(dir, true) } }
+                MenuRow(tr("Файл", "File"), Icons.AutoMirrored.Rounded.NoteAdd) { act { a.onNew(dir, false) } }
+                MenuRow(tr("Папка", "Folder"), Icons.Rounded.CreateNewFolder) { act { a.onNew(dir, true) } }
             }
             Page.Edit -> {
-                MenuRow("Вырезать", Icons.Rounded.ContentCut) { act { a.onCut(rel) } }
-                MenuRow("Копировать", Icons.Rounded.ContentCopy) { act { a.onCopy(rel) } }
-                if (clip != null) MenuRow("Вставить", Icons.Rounded.ContentPaste, sub = clip) { act { a.onPaste(dir) } }
-                MenuRow("Дублировать", Icons.Rounded.FileCopy) { act { a.onDuplicate(rel) } }
-                MenuRow("Копировать путь", Icons.Rounded.Link, more = true) { page = Page.CopyPath }
+                MenuRow(tr("Вырезать", "Cut"), Icons.Rounded.ContentCut) { act { a.onCut(rel) } }
+                MenuRow(tr("Копировать", "Copy"), Icons.Rounded.ContentCopy) { act { a.onCopy(rel) } }
+                if (clip != null) MenuRow(tr("Вставить", "Paste"), Icons.Rounded.ContentPaste, sub = clip) { act { a.onPaste(dir) } }
+                MenuRow(tr("Дублировать", "Duplicate"), Icons.Rounded.FileCopy) { act { a.onDuplicate(rel) } }
+                MenuRow(tr("Копировать путь", "Copy path"), Icons.Rounded.Link, more = true) { page = Page.CopyPath }
             }
             Page.CopyPath -> {
-                MenuRow("Относительный путь", Icons.Rounded.Link, sub = rel) { act { a.onCopyPath(rel) } }
-                MenuRow(if (isDir) "Имя папки" else "Имя файла", Icons.Rounded.Link, sub = name) { act { a.onCopyPath(name) } }
+                MenuRow(tr("Относительный путь", "Relative path"), Icons.Rounded.Link, sub = rel) { act { a.onCopyPath(rel) } }
+                MenuRow(if (isDir) tr("Имя папки", "Folder name") else tr("Имя файла", "File name"), Icons.Rounded.Link, sub = name) { act { a.onCopyPath(name) } }
             }
             Page.Organize -> {
-                MenuRow("Переименовать", Icons.Rounded.DriveFileRenameOutline) { act { a.onRename(rel) } }
-                MenuRow("Переместить в…", Icons.AutoMirrored.Rounded.DriveFileMove) { act { a.onMoveTo(rel) } }
-                MenuRow("Копировать в…", Icons.Rounded.FolderCopy) { act { a.onCopyTo(rel) } }
+                MenuRow(tr("Переименовать", "Rename"), Icons.Rounded.DriveFileRenameOutline) { act { a.onRename(rel) } }
+                MenuRow(tr("Переместить в…", "Move to…"), Icons.AutoMirrored.Rounded.DriveFileMove) { act { a.onMoveTo(rel) } }
+                MenuRow(tr("Копировать в…", "Copy to…"), Icons.Rounded.FolderCopy) { act { a.onCopyTo(rel) } }
                 HorizontalDivider()
-                MenuRow("Импортировать сюда", Icons.Rounded.FileDownload) { act { a.onImport(dir) } }
-                MenuRow("Экспорт в папку", Icons.Rounded.FileUpload) { act { a.onExport(rel) } }
+                MenuRow(tr("Импортировать сюда", "Import here"), Icons.Rounded.FileDownload) { act { a.onImport(dir) } }
+                MenuRow(tr("Экспорт в папку", "Export to folder"), Icons.Rounded.FileUpload) { act { a.onExport(rel) } }
             }
         }
     }

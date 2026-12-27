@@ -1,5 +1,6 @@
 package dev.modforge.ui.project
 
+import dev.modforge.tr
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -30,7 +31,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -53,6 +53,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -95,6 +97,7 @@ import androidx.compose.ui.unit.sp
 import dev.modforge.ui.theme.LocalDarkTheme
 import dev.modforge.ModForgeApp
 import dev.modforge.editor.SymbolBar
+import dev.modforge.editor.writeTextSafe
 import dev.modforge.editor.FileOps
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -106,6 +109,9 @@ import dev.modforge.editor.SuggestKind
 import dev.modforge.editor.Suggestion
 import dev.modforge.editor.Tok
 import dev.modforge.editor.Tokenizer
+import dev.modforge.editor.Token
+import dev.modforge.editor.HighlightWindow
+import dev.modforge.editor.UndoBudget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -135,6 +141,20 @@ private val WarnNum = Color(0xFFFFA726)
 
 private class LintResult(val text: String, val items: List<Diagnostic>)
 
+private class Suggested(val text: String, val cursor: Int, val completion: Completion)
+
+private class TokenCache(private val lang: Lang) {
+    private var text: String? = null
+    private var tokens: List<Token> = emptyList()
+    fun get(t: String): List<Token> {
+        if (t != text) {
+            tokens = Tokenizer.tokenize(t, lang)
+            text = t
+        }
+        return tokens
+    }
+}
+
 internal fun problemLines(text: String, problems: List<Diagnostic>): Map<Int, Severity> {
     val m = HashMap<Int, Severity>()
     var line = 0
@@ -151,9 +171,12 @@ internal fun highlight(
     text: String, lang: Lang, p: Palette,
     marks: List<IntRange> = emptyList(), current: Int = -1,
     problems: List<Diagnostic> = emptyList(),
+    tokens: List<Token> = Tokenizer.tokenize(text, lang),
+    window: IntRange? = null,
 ): AnnotatedString = buildAnnotatedString {
     append(text)
-    for (t in Tokenizer.tokenize(text, lang)) {
+    fun visible(a: Int, b: Int) = window == null || (b > window.first && a <= window.last)
+    for (t in if (window == null) tokens else HighlightWindow.slice(tokens, window)) {
         val c = when (t.kind) {
             Tok.COMMENT -> p.comment
             Tok.STRING -> p.string
@@ -169,7 +192,7 @@ internal fun highlight(
     for (d in problems) {
         val a = d.start.coerceIn(0, text.length)
         val b = d.end.coerceIn(0, text.length)
-        if (b <= a) continue
+        if (b <= a || !visible(a, b)) continue
         addStyle(
             SpanStyle(
                 background = if (d.severity == Severity.ERROR) ErrorBg else WarnBg,
@@ -180,6 +203,7 @@ internal fun highlight(
     }
     for (r in marks) {
         if (r.first >= text.length) break
+        if (!visible(r.first, r.last + 1)) continue
         addStyle(
             SpanStyle(background = if (r.first == current) CurrentMarkBg else MarkBg),
             r.first, minOf(r.last + 1, text.length),
@@ -193,11 +217,9 @@ class DocState(val rel: String, val file: File) {
     var saved by mutableStateOf("")
     var loaded by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
-
     var suppressedText by mutableStateOf<String?>(null)
     var canUndo by mutableStateOf(false)
     var canRedo by mutableStateOf(false)
-
     var revealOffset by mutableIntStateOf(-1)
     var revealTick by mutableIntStateOf(0)
 
@@ -207,7 +229,7 @@ class DocState(val rel: String, val file: File) {
 
     val readOnly: Boolean = FileOps.isService(rel)
 
-    val dirty: Boolean get() = loaded && tfv.text != saved
+    val dirty: Boolean by derivedStateOf { loaded && tfv.text != saved }
     val lang: Lang = Lang.of(file.name)
 
     suspend fun load() {
@@ -217,7 +239,7 @@ class DocState(val rel: String, val file: File) {
             tfv = TextFieldValue(t)
             loaded = true
         } catch (e: Exception) {
-            error = "Не удалось открыть файл: ${e.message ?: e.javaClass.simpleName}"
+            error = tr("Не удалось открыть файл: ${e.message ?: e.javaClass.simpleName}", "Couldn't open file: ${e.message ?: e.javaClass.simpleName}")
         }
     }
 
@@ -236,7 +258,7 @@ class DocState(val rel: String, val file: File) {
             error = null
             loaded = true
         } catch (e: Exception) {
-            error = "Не удалось открыть файл: ${e.message ?: e.javaClass.simpleName}"
+            error = tr("Не удалось открыть файл: ${e.message ?: e.javaClass.simpleName}", "Couldn't open file: ${e.message ?: e.javaClass.simpleName}")
         }
     }
 
@@ -252,13 +274,12 @@ class DocState(val rel: String, val file: File) {
     }
 
     fun edit(new: TextFieldValue, newStep: Boolean = false) {
-
         if (readOnly && new.text != tfv.text) return
         if (new.text != tfv.text) {
             val now = System.currentTimeMillis()
             if (newStep || undoStack.isEmpty() || now - lastPush > 700) {
                 undoStack.add(tfv)
-                if (undoStack.size > 200) undoStack.removeAt(0)
+                UndoBudget.trim(undoStack) { it.text.length }
             }
             lastPush = if (newStep) 0L else now
             redoStack.clear()
@@ -300,11 +321,11 @@ class DocState(val rel: String, val file: File) {
     fun save(): Int {
         if (readOnly || !loaded || tfv.text == saved) return 0
         return try {
-            file.writeText(tfv.text, Charsets.UTF_8)
+            file.writeTextSafe(tfv.text)
             saved = tfv.text
             1
         } catch (e: Exception) {
-            error = "Не удалось сохранить: ${e.message ?: e.javaClass.simpleName}"
+            error = tr("Не удалось сохранить: ${e.message ?: e.javaClass.simpleName}", "Couldn't save: ${e.message ?: e.javaClass.simpleName}")
             -1
         }
     }
@@ -318,6 +339,7 @@ fun EditorPane(
     find: FindState,
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
+    onProjectSearch: () -> Unit = {},
 ) {
     val lang = doc.lang
     val settings = (LocalContext.current.applicationContext as ModForgeApp).settings
@@ -326,14 +348,21 @@ fun EditorPane(
     val tfv = doc.tfv
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
-
     val imeOpen = WindowInsets.ime.getBottom(density) > 0
 
-    val completion: Completion? = remember(tfv.text, tfv.selection, doc.suppressedText, completer, settings.completion) {
-        if (!doc.readOnly && settings.completion && lang == Lang.JAVA && completer != null && doc.loaded && tfv.selection.collapsed && tfv.text != doc.suppressedText)
-            completer.complete(tfv.text, tfv.selection.start)
-        else null
+    var suggested by remember(doc) { mutableStateOf<Suggested?>(null) }
+    val suggest = !doc.readOnly && settings.completion && lang == Lang.JAVA && completer != null && doc.loaded &&
+        tfv.selection.collapsed && tfv.text != doc.suppressedText
+    LaunchedEffect(doc, suggest, tfv.text, tfv.selection, completer) {
+        if (!suggest || completer == null) {
+            suggested = null
+            return@LaunchedEffect
+        }
+        val t = tfv.text
+        val cursor = tfv.selection.start
+        suggested = withContext(Dispatchers.Default) { completer.complete(t, cursor) }?.let { Suggested(t, cursor, it) }
     }
+    val completion: Completion? = if (suggest) suggested?.completion else null
 
     val compiled = remember(find.query, find.caseSensitive, find.wholeWord, find.regex) {
         Searcher.compile(find.query, find.options)
@@ -354,9 +383,17 @@ fun EditorPane(
     }
     val problems: List<Diagnostic> = if (lint.text == tfv.text) lint.items else emptyList()
 
-    val transformation = remember(lang, palette, found, find.current, problems) {
+    val big = tfv.text.length > HighlightWindow.LIMIT
+    var window by remember(doc) { mutableStateOf(HighlightWindow.START) }
+    var laidOutLength by remember(doc) { mutableIntStateOf(0) }
+    val tokenCache = remember(doc, lang) { TokenCache(lang) }
+    val shownWindow = if (big) window else null
+    val transformation = remember(tokenCache, palette, found, find.current, problems, shownWindow) {
         VisualTransformation {
-            TransformedText(highlight(it.text, lang, palette, found.ranges, find.current, problems), OffsetMapping.Identity)
+            TransformedText(
+                highlight(it.text, lang, palette, found.ranges, find.current, problems, tokenCache.get(it.text), shownWindow),
+                OffsetMapping.Identity,
+            )
         }
     }
 
@@ -366,6 +403,20 @@ fun EditorPane(
     val layoutHolder = remember { arrayOfNulls<TextLayoutResult>(1) }
 
     BackHandler(enabled = find.open) { find.open = false }
+
+    LaunchedEffect(doc, big) {
+        if (!big) return@LaunchedEffect
+        snapshotFlow { Triple(if (vScroll.isScrollInProgress) -1 else vScroll.value, laidOutLength, viewport.height) }
+            .collect { (y, _, height) ->
+                val l = layoutHolder[0] ?: return@collect
+                if (y < 0 || height <= 0) return@collect
+                val from = l.getLineStart(l.getLineForVerticalPosition(y.toFloat()))
+                val to = l.getLineEnd(l.getLineForVerticalPosition((y + height).toFloat()))
+                if (!HighlightWindow.covers(window, from, to, l.layoutInput.text.length)) {
+                    window = HighlightWindow.around(from, to)
+                }
+            }
+    }
 
     LaunchedEffect(doc, doc.loaded, find.open, find.query, find.caseSensitive, find.wholeWord, find.regex) {
         if (!find.open || !doc.loaded || found.ranges.isEmpty()) {
@@ -411,7 +462,9 @@ fun EditorPane(
     }
 
     fun applySuggestion(s: Suggestion) {
-        val c = completion ?: return
+        val now = suggested ?: return
+        if (now.text != doc.tfv.text || now.cursor != doc.tfv.selection.start) return
+        val c = now.completion
         val r = completer?.apply(doc.tfv.text, c, s) ?: return
         doc.edit(TextFieldValue(r.text, TextRange(r.cursor)))
         doc.suppressedText = r.text
@@ -428,6 +481,7 @@ fun EditorPane(
             FindBar(
                 doc = doc, find = find, found = found, error = findError,
                 onMessage = { msg -> scope.launch { snackbar.showSnackbar(msg) } },
+                onProjectSearch = onProjectSearch,
             )
             HorizontalDivider()
         }
@@ -441,13 +495,11 @@ fun EditorPane(
                     val fontSize = settings.fontSize
                     val wrap = settings.wrapLines
                     val textStyle = TextStyle(
-
                         fontFamily = FontFamily.Monospace, fontSize = fontSize.sp, lineHeight = (fontSize * 10 / 7).sp,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     val lineCount = remember(tfv.text) { tfv.text.count { it == '\n' } + 1 }
                     val badLines = remember(problems, tfv.text) { problemLines(tfv.text, problems) }
-
                     var wrapped by remember(doc) { mutableStateOf<TextLayoutResult?>(null) }
                     val rows = wrapped?.takeIf { wrap }
                     val gutter = remember(lineCount, badLines, rows) {
@@ -483,7 +535,6 @@ fun EditorPane(
                     }
                     BoxWithConstraints(
                         Modifier.fillMaxSize().onSizeChanged { viewport = it }.pointerInput(Unit) {
-
                             awaitEachGesture {
                                 awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                                 var size = settings.fontSize.toFloat()
@@ -497,7 +548,6 @@ fun EditorPane(
                                         size = (size * zoom).coerceIn(5f, 32f)
                                         settings.fontSize = size.roundToInt()
                                         if (settings.fontSize != old) {
-
                                             val k = settings.fontSize.toFloat() / old
                                             val y = vScroll.value * k
                                             val x = hScroll.value * k
@@ -531,11 +581,10 @@ fun EditorPane(
                                 textStyle = textStyle,
                                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                                 visualTransformation = transformation,
-                                onTextLayout = { layoutHolder[0] = it; if (wrap) wrapped = it },
+                                onTextLayout = { layoutHolder[0] = it; laidOutLength = it.layoutInput.text.length; if (wrap) wrapped = it },
                                 keyboardOptions = KeyboardOptions(
                                     capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false,
                                 ),
-
                                 modifier = (if (wrap) Modifier.weight(1f) else Modifier.horizontalScroll(hScroll).widthIn(min = minW))
                                     .heightIn(min = minH)
                                     .padding(top = 8.dp, end = 16.dp, bottom = 120.dp),
@@ -558,7 +607,7 @@ fun EditorPane(
                 HorizontalDivider()
             }
             if (doc.readOnly) Text(
-                "Служебный файл: только просмотр",
+                tr("Служебный файл: только просмотр", "System file: read-only"),
                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             ) else if (imeOpen || symbols.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -576,20 +625,20 @@ fun EditorPane(
 }
 
 fun fixImports(doc: DocState, completer: Completer?): String {
-    if (doc.readOnly) return "Файл открыт только для просмотра"
-    val c = completer ?: return "Подсказки недоступны"
+    if (doc.readOnly) return tr("Файл открыт только для просмотра", "This file is read-only")
+    val c = completer ?: return tr("Подсказки недоступны", "Suggestions unavailable")
     val m = c.missingImports(doc.tfv.text)
     if (m.unique.isEmpty()) {
-        return if (m.ambiguous.isEmpty()) "Недостающих импортов нет"
-        else "Есть классы с одинаковым именем: ${m.ambiguous.keys.joinToString()} — выберите их из подсказок"
+        return if (m.ambiguous.isEmpty()) tr("Недостающих импортов нет", "No missing imports")
+        else tr("Есть классы с одинаковым именем: ${m.ambiguous.keys.joinToString()} — выберите их из подсказок", "Some classes share a name: ${m.ambiguous.keys.joinToString()}. Pick them from suggestions")
     }
     val old = doc.tfv
     val newText = c.addImports(old.text, m.unique.map { it.name })
     val shift = newText.length - old.text.length
     doc.edit(TextFieldValue(newText, TextRange(old.selection.start + shift)))
     doc.suppressedText = newText
-    return "Добавлено импортов: ${m.unique.size}" +
-        if (m.ambiguous.isEmpty()) "" else ". Выберите вручную: ${m.ambiguous.keys.joinToString()}"
+    return tr("Добавлено импортов: ${m.unique.size}", "Imports added: ${m.unique.size}") +
+        if (m.ambiguous.isEmpty()) "" else tr(". Выберите вручную: ${m.ambiguous.keys.joinToString()}", ". Pick manually: ${m.ambiguous.keys.joinToString()}")
 }
 
 @Composable
@@ -606,8 +655,8 @@ private fun ProblemBar(doc: DocState, problems: List<Diagnostic>) {
     }
     val errors = problems.count { it.severity == Severity.ERROR }
     val head = buildString {
-        if (errors > 0) append("Ошибок: $errors")
-        if (problems.size > errors) { if (isNotEmpty()) append(", "); append("предупреждений: ${problems.size - errors}") }
+        if (errors > 0) append(tr("Ошибок: $errors", "Errors: $errors"))
+        if (problems.size > errors) { if (isNotEmpty()) append(", "); append(tr("предупреждений: ${problems.size - errors}", "warnings: ${problems.size - errors}")) }
     }
     Surface(color = MaterialTheme.colorScheme.errorContainer) {
         Row(
@@ -616,7 +665,7 @@ private fun ProblemBar(doc: DocState, problems: List<Diagnostic>) {
         ) {
             Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
                 Text(
-                    "$head · строка $line",
+                    tr("$head · строка $line", "$head · line $line"),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.75f),
                 )
@@ -626,7 +675,7 @@ private fun ProblemBar(doc: DocState, problems: List<Diagnostic>) {
                     color = MaterialTheme.colorScheme.onErrorContainer,
                 )
             }
-            TextButton(onClick = { doc.select(next.start, next.end.coerceAtLeast(next.start + 1)) }) { Text("Далее") }
+            TextButton(onClick = { doc.select(next.start, next.end.coerceAtLeast(next.start + 1)) }) { Text(tr("Далее", "Next")) }
         }
     }
 }
@@ -639,7 +688,7 @@ private fun SuggestionRow(list: List<Suggestion>, onPick: (Suggestion) -> Unit) 
     ) {
         items(list) { s ->
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = MaterialTheme.shapes.small,
                 color = MaterialTheme.colorScheme.secondaryContainer,
                 modifier = Modifier.clickable { onPick(s) },
             ) {
@@ -677,7 +726,7 @@ private fun SuggestionRow(list: List<Suggestion>, onPick: (Suggestion) -> Unit) 
 private fun KeyChip(label: String, onClick: () -> Unit) {
     val haptic = LocalHapticFeedback.current
     Surface(
-        shape = RoundedCornerShape(10.dp),
+        shape = MaterialTheme.shapes.small,
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
         modifier = Modifier.clickable {
             haptic.performHapticFeedback(HapticFeedbackType.KeyboardTap)

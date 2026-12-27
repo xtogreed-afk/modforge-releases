@@ -1,5 +1,6 @@
 package dev.modforge.build
 
+import dev.modforge.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -15,12 +16,6 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import kotlin.coroutines.coroutineContext
-
-object GitHubConfig {
-
-    const val CLIENT_ID = ""
-    const val SCOPE = "repo workflow"
-}
 
 class DeviceCode(val deviceCode: String, val userCode: String, val verificationUri: String, val intervalSec: Int, val expiresInSec: Int)
 
@@ -41,16 +36,16 @@ object GitHubAuth {
             val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
             return Json.parseToJsonElement(text).jsonObject
         } catch (e: IOException) {
-            throw BuildException("Нет связи с GitHub: ${e.message ?: e.javaClass.simpleName}")
+            throw BuildException(tr("Нет связи с GitHub: ${e.message ?: e.javaClass.simpleName}", "Can't reach GitHub: ${e.message ?: e.javaClass.simpleName}"))
         } catch (e: IllegalArgumentException) {
-            throw BuildException("GitHub вернул неожиданный ответ")
+            throw BuildException(tr("GitHub вернул неожиданный ответ", "GitHub returned an unexpected response"))
         } finally {
             c.disconnect()
         }
     }
 
-    suspend fun start(clientId: String = GitHubConfig.CLIENT_ID): DeviceCode = withContext(Dispatchers.IO) {
-        val o = postForm("https://github.com/login/device/code", mapOf("client_id" to clientId, "scope" to GitHubConfig.SCOPE))
+    suspend fun start(clientId: String = GitHubConfig.clientId): DeviceCode = withContext(Dispatchers.IO) {
+        val o = postForm("https://github.com/login/device/code", if (GitHubConfig.useApp) mapOf("client_id" to clientId) else mapOf("client_id" to clientId, "scope" to GitHubConfig.SCOPE))
         o["error"]?.jsonPrimitive?.contentOrNull?.let { throw BuildException("GitHub: ${o["error_description"]?.jsonPrimitive?.contentOrNull ?: it}") }
         DeviceCode(
             o["device_code"]!!.jsonPrimitive.content,
@@ -61,7 +56,7 @@ object GitHubAuth {
         )
     }
 
-    suspend fun awaitToken(dc: DeviceCode, clientId: String = GitHubConfig.CLIENT_ID): String = withContext(Dispatchers.IO) {
+    suspend fun awaitToken(dc: DeviceCode, clientId: String = GitHubConfig.clientId): String = withContext(Dispatchers.IO) {
         var interval = dc.intervalSec.coerceAtLeast(5)
         val deadline = System.currentTimeMillis() + dc.expiresInSec * 1000L
         while (System.currentTimeMillis() < deadline) {
@@ -79,20 +74,26 @@ object GitHubAuth {
             when (val err = o["error"]?.jsonPrimitive?.contentOrNull) {
                 "authorization_pending" -> Unit
                 "slow_down" -> interval += 5
-                "expired_token" -> throw BuildException("Код истёк, начните вход заново")
-                "access_denied" -> throw BuildException("Вход отклонён на GitHub")
-                else -> throw BuildException("GitHub: ${o["error_description"]?.jsonPrimitive?.contentOrNull ?: err ?: "неизвестная ошибка"}")
+                "expired_token" -> throw BuildException(tr("Код истёк, начните вход заново", "The code expired, start signing in again"))
+                "access_denied" -> throw BuildException(tr("Вход отклонён на GitHub", "Sign-in was denied on GitHub"))
+                else -> throw BuildException(tr("GitHub: ${o["error_description"]?.jsonPrimitive?.contentOrNull ?: err ?: "неизвестная ошибка"}", "GitHub: ${o["error_description"]?.jsonPrimitive?.contentOrNull ?: err ?: "unknown error"}"))
             }
         }
-        throw BuildException("Код истёк, начните вход заново")
+        throw BuildException(tr("Код истёк, начните вход заново", "The code expired, start signing in again"))
+    }
+
+    suspend fun installed(token: String): Boolean = withContext(Dispatchers.IO) {
+        val r = GitHubApi(token).request("GET", "/user/installations")
+        if (!r.ok) throw BuildException(tr("GitHub ответил ${r.code}", "GitHub returned ${r.code}"))
+        (r.json()["total_count"]?.jsonPrimitive?.int ?: 0) > 0
     }
 
     suspend fun login(token: String): String = withContext(Dispatchers.IO) {
         val r = GitHubApi(token).request("GET", "/user")
         when {
-            r.code == 401 -> throw BuildException("Токен не принят (401)")
-            !r.ok -> throw BuildException("GitHub ответил ${r.code}")
+            r.code == 401 -> throw BuildException(tr("Токен не принят (401)", "Token rejected (401)"))
+            !r.ok -> throw BuildException(tr("GitHub ответил ${r.code}", "GitHub returned ${r.code}"))
         }
-        r.json()["login"]?.jsonPrimitive?.contentOrNull ?: throw BuildException("GitHub не вернул логин")
+        r.json()["login"]?.jsonPrimitive?.contentOrNull ?: throw BuildException(tr("GitHub не вернул логин", "GitHub didn't return a username"))
     }
 }

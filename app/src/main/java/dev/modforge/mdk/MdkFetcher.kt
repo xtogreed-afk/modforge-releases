@@ -1,5 +1,6 @@
 package dev.modforge.mdk
 
+import dev.modforge.tr
 import dev.modforge.net.Http
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -44,7 +45,7 @@ class MdkFetcher(private val cacheDir: File) {
             try {
                 return Fetched(unzip(cache.readBytes()), Origin.CACHE, cache.name)
             } catch (e: Exception) {
-                errors += "кэш повреждён: ${e.message}"
+                errors += tr("кэш повреждён: ${e.message}", "cache is corrupted: ${e.message}")
                 cache.delete()
             }
         }
@@ -66,15 +67,15 @@ class MdkFetcher(private val cacheDir: File) {
                     if (e.isDirectory) continue
                     val name = e.name.replace('\\', '/')
                     if (name.startsWith("/") || name.split('/').any { it == ".." }) {
-                        throw IOException("небезопасный путь в архиве: $name")
+                        throw IOException(tr("небезопасный путь в архиве: $name", "unsafe path in archive: $name"))
                     }
                     val data = zis.readBytes()
                     total += data.size
-                    if (total > MAX_TOTAL || raw.size >= MAX_FILES) throw IOException("архив слишком большой")
+                    if (total > MAX_TOTAL || raw.size >= MAX_FILES) throw IOException(tr("архив слишком большой", "archive is too large"))
                     raw[name] = data
                 }
             }
-            if (raw.isEmpty()) throw IOException("архив пуст или это не zip")
+            if (raw.isEmpty()) throw IOException(tr("архив пуст или это не zip", "archive is empty or not a zip"))
 
             val tops = raw.keys.map { it.substringBefore('/') }.toSet()
             if (raw.keys.all { it.contains('/') } && tops.size == 1 && tops.first() != "src") {

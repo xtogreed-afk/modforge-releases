@@ -1,5 +1,10 @@
 package dev.modforge.ui.project
 
+import dev.modforge.ui.components.MfDraft
+import dev.modforge.ui.components.MfBottomAction
+import androidx.compose.foundation.layout.fillMaxSize
+import dev.modforge.ui.components.MfScreen
+import dev.modforge.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -8,7 +13,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -51,7 +55,7 @@ fun ModelDialog(
     var ru by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
 
-    val problem = if (name.isEmpty()) "Укажите имя" else ModelWriter.checkName(name)
+    val problem = if (name.isEmpty()) tr("Укажите имя", "Enter a name") else ModelWriter.checkName(name)
     val langRequest = LangRequest(if (kind.isBlock) LangKind.BLOCK else LangKind.ITEM, name, en.trim(), ru.trim())
     val langProblem = LangWriter.checkRequest(langRequest)
     val files = if (problem == null) ModelWriter.build(modId, name, kind, mcVersion) else emptyList()
@@ -61,12 +65,12 @@ fun ModelDialog(
     val prefix = "src/main/resources/assets/$modId/"
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        ToolSurface(onDismiss) {
+        MfScreen(tr("Модель блока или предмета", "Block or item model"), onDismiss, subtitle = tr("Вид в мире и инвентаре", "Look in world and inventory")) { insets ->
+            MfDraft(kind, name, en, ru)
             Column(
-                Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+                Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text("Модель блока или предмета", style = MaterialTheme.typography.titleLarge)
 
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ModelKind.values().forEach { k ->
@@ -77,7 +81,7 @@ fun ModelDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it; error = null },
-                    label = { Text("Имя (id без namespace)") },
+                    label = { Text(tr("Имя (id без namespace)", "Name (id without namespace)")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -86,30 +90,30 @@ fun ModelDialog(
                 LangFields(en, ru, { en = it; error = null }, { ru = it; error = null })
 
                 if (files.isNotEmpty()) {
-                    Text("Будут созданы", style = MaterialTheme.typography.labelLarge)
+                    Text(tr("Будут созданы", "Will be created"), style = MaterialTheme.typography.labelLarge)
                     Text(
                         files.joinToString("\n") { it.path.removePrefix(prefix) },
                         fontFamily = FontFamily.Monospace,
                         fontSize = 12.sp,
                         lineHeight = 16.sp,
                         modifier = Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(MaterialTheme.shapes.small)
                             .background(MaterialTheme.colorScheme.surfaceVariant)
                             .padding(10.dp),
                     )
-                    Text("Текстуры положите сами (PNG)", style = MaterialTheme.typography.labelLarge)
+                    Text(tr("Текстуры положите сами (PNG)", "Add the textures yourself (PNG)"), style = MaterialTheme.typography.labelLarge)
                     Text(
                         textures.joinToString("\n") { it.removePrefix(prefix) },
                         fontFamily = FontFamily.Monospace,
                         fontSize = 12.sp,
                         lineHeight = 16.sp,
                         modifier = Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(MaterialTheme.shapes.small)
                             .background(MaterialTheme.colorScheme.surfaceVariant)
                             .padding(10.dp),
                     )
                     Text(
-                        "Без текстуры в игре будет фиолетово-чёрная клетка.",
+                        tr("Без текстуры в игре будет фиолетово-чёрная клетка.", "Without a texture you'll see a purple-and-black checkerboard in game."),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -119,16 +123,10 @@ fun ModelDialog(
                     Text(shown, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
 
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text("Отмена") }
-                    TextButton(
-                        enabled = problem == null && langProblem == null,
-                        onClick = {
+                MfBottomAction(tr("Создать", "Create"), enabled = problem == null && langProblem == null) {
                             val clash = files.firstOrNull { fileExists(it.path) }
-                            error = if (clash != null) "Уже есть: ${clash.path.removePrefix(prefix)}" else onCreate(files, if (en.isBlank() && ru.isBlank()) null else langRequest)
-                        },
-                    ) { Text("Создать") }
-                }
+                            error = if (clash != null) tr("Уже есть: ${clash.path.removePrefix(prefix)}", "Already exists: ${clash.path.removePrefix(prefix)}") else onCreate(files, if (en.isBlank() && ru.isBlank()) null else langRequest)
+                        }
             }
         }
     }

@@ -1,5 +1,10 @@
 package dev.modforge.ui.project
 
+import dev.modforge.ui.components.MfDraft
+import dev.modforge.ui.components.MfBottomAction
+import androidx.compose.foundation.layout.fillMaxSize
+import dev.modforge.ui.components.MfScreen
+import dev.modforge.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -8,7 +13,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
@@ -43,7 +47,6 @@ import dev.modforge.generator.CommonItems
 fun AdvancementDialog(
     mcVersion: String,
     modId: String,
-
     existing: List<String>,
     modItems: List<String>,
     modBlocks: List<String>,
@@ -78,9 +81,9 @@ fun AdvancementDialog(
     val preview = if (validation == null) AdvancementWriter.build(modId, mcVersion, draft) else ""
 
     val problem: String? = when {
-        name.isEmpty() -> "Укажите имя"
+        name.isEmpty() -> tr("Укажите имя", "Enter a name")
         validation != null -> validation
-        fileExists(rel) -> "Такой файл уже есть"
+        fileExists(rel) -> tr("Такой файл уже есть", "This file already exists")
         else -> AdvancementWriter.checkTexts(en, ru)
     }
 
@@ -99,29 +102,29 @@ fun AdvancementDialog(
         .distinct().filter { iconTyped.isEmpty() || it.contains(iconTyped) }.take(24)
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        ToolSurface(onDismiss) {
+        MfScreen(tr("Достижение", "Advancement"), onDismiss, subtitle = tr("Условие, награда и тексты", "Trigger, reward and texts")) { insets ->
+            MfDraft(name, parent, trigger, target, icon, frame, toast, announce, hidden, xp, titleEn, descEn, titleRu, descRu)
             Column(
-                Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+                Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text("Достижение", style = MaterialTheme.typography.titleLarge)
 
                 OutlinedTextField(
                     value = name, onValueChange = { name = it; error = null },
-                    label = { Text("Имя (id без namespace)") },
+                    label = { Text(tr("Имя (id без namespace)", "Name (id without namespace)")) },
                     supportingText = { Text(rel.removePrefix("src/main/resources/")) },
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
 
                 OutlinedTextField(
                     value = parent, onValueChange = { parent = it; error = null },
-                    label = { Text("Родитель (пусто — корневое)") },
-                    supportingText = { Text(if (parent.isBlank()) "Корневое: вкладка со своим фоном" else "namespace:имя достижения") },
+                    label = { Text(tr("Родитель (пусто — корневое)", "Parent (empty = root)")) },
+                    supportingText = { Text(if (parent.isBlank()) tr("Корневое: вкладка со своим фоном", "Root: its own tab and background") else tr("namespace:имя достижения", "namespace:advancement_name")) },
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
                 Hints(existing.map { "$modId:$it" }) { parent = it; error = null }
 
-                Text("Когда выдаётся", style = MaterialTheme.typography.labelLarge)
+                Text(tr("Когда выдаётся", "Granted when"), style = MaterialTheme.typography.labelLarge)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AdvTrigger.values().forEach { t ->
                         FilterChip(selected = t == trigger, onClick = { trigger = t; target = ""; error = null }, label = { Text(t.label) })
@@ -137,7 +140,7 @@ fun AdvancementDialog(
 
                 OutlinedTextField(
                     value = icon, onValueChange = { icon = it; error = null },
-                    label = { Text("Значок (предмет)") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    label = { Text(tr("Значок (предмет)", "Icon (item)")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
                 Hints(iconHints) { icon = it; error = null }
 
@@ -148,24 +151,24 @@ fun AdvancementDialog(
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = toast, onCheckedChange = { toast = it })
-                    Text("Всплывающее окно", style = MaterialTheme.typography.bodyMedium)
+                    Text(tr("Всплывающее окно", "Toast popup"), style = MaterialTheme.typography.bodyMedium)
                     Checkbox(checked = announce, onCheckedChange = { announce = it })
-                    Text("Сообщение в чат", style = MaterialTheme.typography.bodyMedium)
+                    Text(tr("Сообщение в чат", "Chat message"), style = MaterialTheme.typography.bodyMedium)
                     Checkbox(checked = hidden, onCheckedChange = { hidden = it })
-                    Text("Скрытое", style = MaterialTheme.typography.bodyMedium)
+                    Text(tr("Скрытое", "Hidden"), style = MaterialTheme.typography.bodyMedium)
                 }
                 OutlinedTextField(
                     value = xp, onValueChange = { xp = it.filter(Char::isDigit).take(6); error = null },
-                    label = { Text("Награда: опыт") }, singleLine = true,
+                    label = { Text(tr("Награда: опыт", "Reward: XP")) }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
                 )
 
-                Text("Тексты (хотя бы один язык, оба поля)", style = MaterialTheme.typography.labelLarge)
+                Text(tr("Тексты (хотя бы один язык, оба поля)", "Texts (at least one language, both fields)"), style = MaterialTheme.typography.labelLarge)
                 OutlinedTextField(value = titleEn, onValueChange = { titleEn = it; error = null }, label = { Text("Title (English)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = descEn, onValueChange = { descEn = it; error = null }, label = { Text("Description (English)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = titleRu, onValueChange = { titleRu = it; error = null }, label = { Text("Название (русский)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = descRu, onValueChange = { descRu = it; error = null }, label = { Text("Описание (русский)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = titleRu, onValueChange = { titleRu = it; error = null }, label = { Text(tr("Название (русский)", "Title (Russian)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = descRu, onValueChange = { descRu = it; error = null }, label = { Text(tr("Описание (русский)", "Description (Russian)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
 
                 if (preview.isNotEmpty()) {
                     Text(
@@ -174,7 +177,7 @@ fun AdvancementDialog(
                         fontSize = 12.sp,
                         lineHeight = 16.sp,
                         modifier = Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(MaterialTheme.shapes.small)
                             .background(MaterialTheme.colorScheme.surfaceVariant)
                             .horizontalScroll(rememberScrollState())
                             .padding(10.dp),
@@ -186,13 +189,7 @@ fun AdvancementDialog(
                     Text(shown, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
 
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text("Отмена") }
-                    TextButton(
-                        enabled = problem == null,
-                        onClick = { error = onCreate(draft, en, ru) },
-                    ) { Text("Создать") }
-                }
+                MfBottomAction(tr("Создать", "Create"), enabled = problem == null) { error = onCreate(draft, en, ru) }
             }
         }
     }

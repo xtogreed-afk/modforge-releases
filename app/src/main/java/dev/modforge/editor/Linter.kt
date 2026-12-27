@@ -1,5 +1,6 @@
 package dev.modforge.editor
 
+import dev.modforge.tr
 import java.io.File
 
 enum class Severity { ERROR, WARNING }
@@ -41,7 +42,7 @@ object Linter {
 
         fun closeBracket(c: Char, pos: Int) {
             if (stack.isEmpty()) {
-                out += Diagnostic(pos, pos + 1, "Лишняя «$c»: нет открывающей скобки")
+                out += Diagnostic(pos, pos + 1, tr("Лишняя «$c»: нет открывающей скобки", "Extra \"$c\": no opening bracket"))
                 return
             }
             val top = stack.last()
@@ -49,15 +50,14 @@ object Linter {
                 stack.removeAt(stack.lastIndex)
                 return
             }
-
             var k = stack.lastIndex
             while (k >= 0 && closerOf(stack[k].ch) != c) k--
             if (k < 0) {
-                out += Diagnostic(pos, pos + 1, "Лишняя «$c»: нет открывающей скобки")
+                out += Diagnostic(pos, pos + 1, tr("Лишняя «$c»: нет открывающей скобки", "Extra \"$c\": no opening bracket"))
             } else {
                 for (j in stack.lastIndex downTo k + 1) {
                     val o = stack[j]
-                    out += Diagnostic(o.pos, o.pos + 1, "Не закрыта «${o.ch}»: ожидалась «${closerOf(o.ch)}» до «$c» в строке ${line + 1}")
+                    out += Diagnostic(o.pos, o.pos + 1, tr("Не закрыта «${o.ch}»: ожидалась «${closerOf(o.ch)}» до «$c» в строке ${line + 1}", "Unclosed \"${o.ch}\": expected \"${closerOf(o.ch)}\" before \"$c\" on line ${line + 1}"))
                 }
                 while (stack.size > k) stack.removeAt(stack.lastIndex)
             }
@@ -75,7 +75,7 @@ object Linter {
                     val s = i
                     val e = text.indexOf("*/", i + 2)
                     if (e < 0) {
-                        out += Diagnostic(s, s + 2, "Не закрыт комментарий «/*»")
+                        out += Diagnostic(s, s + 2, tr("Не закрыт комментарий «/*»", "Unclosed \"/*\" comment"))
                         i = n
                     } else {
                         for (k in s until e) if (text[k] == '\n') line++
@@ -95,7 +95,7 @@ object Linter {
                             k++
                         }
                         if (!closed) {
-                            out += Diagnostic(s, s + 3, "Не закрыт текстовый блок «\"\"\"»")
+                            out += Diagnostic(s, s + 3, tr("Не закрыт текстовый блок «\"\"\"»", "Unclosed text block \"\"\"\"\""))
                             i = n
                         } else {
                             i = k
@@ -113,9 +113,8 @@ object Linter {
                             k++
                         }
                         val e = minOf(k, n)
-                        if (!closed) out += Diagnostic(s, maxOf(e, s + 1), "Не закрыта строка: нет закрывающей «\"»")
+                        if (!closed) out += Diagnostic(s, maxOf(e, s + 1), tr("Не закрыта строка: нет закрывающей «\"»", "Unclosed string: missing closing \"\"\""))
                         i = e
-
                         toks += Tk(s, i, if (closed) 's' else 'x', "\"", startLine)
                     }
                 }
@@ -131,7 +130,7 @@ object Linter {
                         k++
                     }
                     val e = minOf(k, n)
-                    if (!closed) out += Diagnostic(s, maxOf(e, s + 1), "Не закрыта кавычка «'»")
+                    if (!closed) out += Diagnostic(s, maxOf(e, s + 1), tr("Не закрыта кавычка «'»", "Unclosed quote \"'\""))
                     i = e
                     toks += Tk(s, i, if (closed) 's' else 'x', "'", line)
                 }
@@ -175,7 +174,6 @@ object Linter {
                     toks += Tk(s, i, 'n', text.substring(s, i), line)
                 }
                 else -> {
-
                     val two = if (i + 1 < n) text.substring(i, i + 2) else ""
                     if (two == "->" || two == "++" || two == "--" || two == "::" || two == "&&" || two == "||") {
                         toks += Tk(i, i + 2, 'o', two, line)
@@ -187,7 +185,7 @@ object Linter {
                 }
             }
         }
-        for (o in stack) out += Diagnostic(o.pos, o.pos + 1, "Не закрыта «${o.ch}»")
+        for (o in stack) out += Diagnostic(o.pos, o.pos + 1, tr("Не закрыта «${o.ch}»", "Unclosed \"${o.ch}\""))
         if (java) missingSemicolons(text, toks, out)
         return out.sortedBy { it.start }
     }
@@ -211,16 +209,13 @@ object Linter {
     }
 
     private fun missingSemicolons(text: String, toks: List<Tk>, out: MutableList<Diagnostic>) {
-
         val stack = ArrayList<Open>()
         var pendingEnum = false
         var idx = 0
         while (idx < toks.size) {
-
             val ln = toks[idx].line
             var end = idx
             while (end < toks.size && toks[end].line == ln) end++
-
             val lineToks = toks.subList(idx, end)
             for ((j, t) in lineToks.withIndex()) {
                 if (t.type != 'o') { if (t.type == 'i' && t.text == "enum") pendingEnum = true; continue }
@@ -255,7 +250,6 @@ object Linter {
             val atStatementLevel = top == null || (top.ch == '{' && top.kind == 'b')
             if (!atStatementLevel) continue
             if (!endsLikeValue(last)) continue
-
             val first = lineToks.firstOrNull { !(it.type == 'o' && it.text == "}") } ?: continue
             if (first.type == 'o' && first.text == "@") continue
             if (first.type == 'i' && first.text in STATEMENT_HEADS && last.text == ")") continue
@@ -268,7 +262,7 @@ object Linter {
                 else -> false
             }
             if (!flagged) continue
-            out += Diagnostic(last.start, last.end, "Возможно, пропущена «;» в конце строки", Severity.WARNING)
+            out += Diagnostic(last.start, last.end, tr("Возможно, пропущена «;» в конце строки", "Possibly missing \";\" at end of line"), Severity.WARNING)
         }
     }
 
@@ -292,14 +286,13 @@ object Linter {
         val stack = ArrayList<Open>()
         var i = 0
         val n = text.length
-
         var prev = '0'
         var prevEnd = 0
         var lastCommaPos = -1
 
         fun startValue(pos: Int) {
             if (stack.isNotEmpty() && prev == 'v') {
-                out += Diagnostic(prevEnd - 1, prevEnd, "Пропущена запятая между значениями")
+                out += Diagnostic(prevEnd - 1, prevEnd, tr("Пропущена запятая между значениями", "Missing comma between values"))
             }
             prev = 'x'
         }
@@ -320,7 +313,7 @@ object Linter {
                         k++
                     }
                     val e = minOf(k, n)
-                    if (!closed) out += Diagnostic(s, maxOf(e, s + 1), "Не закрыта строка: нет закрывающей «\"»")
+                    if (!closed) out += Diagnostic(s, maxOf(e, s + 1), tr("Не закрыта строка: нет закрывающей «\"»", "Unclosed string: missing closing \"\"\""))
                     startValue(s)
                     prev = 'v'
                     prevEnd = e
@@ -334,21 +327,21 @@ object Linter {
                 }
                 c == '}' || c == ']' -> {
                     if (prev == ',' && lastCommaPos >= 0) {
-                        out += Diagnostic(lastCommaPos, lastCommaPos + 1, "Лишняя запятая перед «$c»")
+                        out += Diagnostic(lastCommaPos, lastCommaPos + 1, tr("Лишняя запятая перед «$c»", "Extra comma before \"$c\""))
                     }
                     if (stack.isEmpty()) {
-                        out += Diagnostic(i, i + 1, "Лишняя «$c»: нет открывающей скобки")
+                        out += Diagnostic(i, i + 1, tr("Лишняя «$c»: нет открывающей скобки", "Extra \"$c\": no opening bracket"))
                     } else {
                         val top = stack.last()
                         if (closerOf(top.ch) == c) stack.removeAt(stack.lastIndex)
                         else {
                             var k = stack.lastIndex
                             while (k >= 0 && closerOf(stack[k].ch) != c) k--
-                            if (k < 0) out += Diagnostic(i, i + 1, "Лишняя «$c»: нет открывающей скобки")
+                            if (k < 0) out += Diagnostic(i, i + 1, tr("Лишняя «$c»: нет открывающей скобки", "Extra \"$c\": no opening bracket"))
                             else {
                                 for (j in stack.lastIndex downTo k + 1) {
                                     val o = stack[j]
-                                    out += Diagnostic(o.pos, o.pos + 1, "Не закрыта «${o.ch}»: ожидалась «${closerOf(o.ch)}»")
+                                    out += Diagnostic(o.pos, o.pos + 1, tr("Не закрыта «${o.ch}»: ожидалась «${closerOf(o.ch)}»", "Unclosed \"${o.ch}\": expected \"${closerOf(o.ch)}\""))
                                 }
                                 while (stack.size > k) stack.removeAt(stack.lastIndex)
                             }
@@ -360,7 +353,7 @@ object Linter {
                 }
                 c == ',' -> {
                     if (prev == ',' || prev == '{' || prev == '0') {
-                        out += Diagnostic(i, i + 1, "Лишняя запятая")
+                        out += Diagnostic(i, i + 1, tr("Лишняя запятая", "Extra comma"))
                     }
                     lastCommaPos = i
                     prev = ','
@@ -377,7 +370,7 @@ object Linter {
                 }
             }
         }
-        for (o in stack) out += Diagnostic(o.pos, o.pos + 1, "Не закрыта «${o.ch}»")
+        for (o in stack) out += Diagnostic(o.pos, o.pos + 1, tr("Не закрыта «${o.ch}»", "Unclosed \"${o.ch}\""))
         return out.sortedBy { it.start }
     }
 
@@ -394,12 +387,11 @@ object Linter {
                 c == ' ' || c == '\t' || c == '\r' -> i++
                 c == '#' -> { while (i < n && text[i] != '\n') i++ }
                 atLineStart && c == '[' && stack.isEmpty() -> {
-
                     val e = text.indexOf('\n', i).let { if (it < 0) n else it }
                     val head = text.substring(i, e).substringBefore('#').trimEnd()
                     val dbl = head.startsWith("[[")
                     val ok = if (dbl) head.endsWith("]]") else head.endsWith("]")
-                    if (!ok) out += Diagnostic(i, maxOf(i + head.length, i + 1), "Не закрыт заголовок секции: ожидалась «${if (dbl) "]]" else "]"}»")
+                    if (!ok) out += Diagnostic(i, maxOf(i + head.length, i + 1), tr("Не закрыт заголовок секции: ожидалась «${if (dbl) "]]" else "]"}»", "Unclosed section header: expected \"${if (dbl) "]]" else "]"}\""))
                     i = i + head.length
                     atLineStart = false
                 }
@@ -409,7 +401,7 @@ object Linter {
                     val triple = text.startsWith("$c$c$c", i)
                     if (triple) {
                         val e = text.indexOf("$c$c$c", i + 3)
-                        if (e < 0) { out += Diagnostic(s, s + 3, "Не закрыта многострочная строка"); i = n }
+                        if (e < 0) { out += Diagnostic(s, s + 3, tr("Не закрыта многострочная строка", "Unclosed multiline string")); i = n }
                         else i = e + 3
                     } else {
                         var k = i + 1
@@ -422,7 +414,7 @@ object Linter {
                             k++
                         }
                         val e = minOf(k, n)
-                        if (!closed) out += Diagnostic(s, maxOf(e, s + 1), "Не закрыта строка: нет закрывающей «$c»")
+                        if (!closed) out += Diagnostic(s, maxOf(e, s + 1), tr("Не закрыта строка: нет закрывающей «$c»", "Unclosed string: missing closing \"$c\""))
                         i = e
                     }
                 }
@@ -430,11 +422,11 @@ object Linter {
                 c == ']' || c == '}' -> {
                     atLineStart = false
                     val k = stack.indexOfLast { closerOf(it.ch) == c }
-                    if (k < 0) out += Diagnostic(i, i + 1, "Лишняя «$c»: нет открывающей скобки")
+                    if (k < 0) out += Diagnostic(i, i + 1, tr("Лишняя «$c»: нет открывающей скобки", "Extra \"$c\": no opening bracket"))
                     else {
                         for (j in stack.lastIndex downTo k + 1) {
                             val o = stack[j]
-                            out += Diagnostic(o.pos, o.pos + 1, "Не закрыта «${o.ch}»")
+                            out += Diagnostic(o.pos, o.pos + 1, tr("Не закрыта «${o.ch}»", "Unclosed \"${o.ch}\""))
                         }
                         while (stack.size > k) stack.removeAt(stack.lastIndex)
                     }
@@ -443,7 +435,7 @@ object Linter {
                 else -> { atLineStart = false; i++ }
             }
         }
-        for (o in stack) out += Diagnostic(o.pos, o.pos + 1, "Не закрыта «${o.ch}»")
+        for (o in stack) out += Diagnostic(o.pos, o.pos + 1, tr("Не закрыта «${o.ch}»", "Unclosed \"${o.ch}\""))
         return out.sortedBy { it.start }
     }
 }

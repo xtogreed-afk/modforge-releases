@@ -715,66 +715,6 @@
           ]
         }
       ]
-    },
-    {
-      "id": "quilt",
-      "name": "Quilt",
-      "tagline": "Сообщественный форк Fabric с расширенным API.",
-      "metadataFile": "quilt.mod.json",
-      "entries": [
-        {
-          "mc": "1.21.1",
-          "java": 21,
-          "note": "Версии Quilt не сверены с официальным источником — проверьте на quiltmc.org/en/dev перед сборкой.",
-          "vars": {
-            "gradle_version": "8.8",
-            "recipes_dir": "recipe",
-            "loot_dir": "loot_table",
-            "loader_version": "0.27.1",
-            "loom_version": "1.9.+",
-            "qfapi_version": "11.0.0-alpha.3+0.102.0-1.21",
-            "quilt_mappings": "1.21.1+build.1"
-          },
-          "mappings": [
-            {
-              "id": "quilt",
-              "name": "Quilt Mappings",
-              "snippet": "mappings loom.layered { addLayer(quiltMappings.mappings(\"org.quiltmc:quilt-mappings:${project.quilt_mappings}:v2\")) }"
-            },
-            {
-              "id": "mojmap",
-              "name": "Mojang (official)",
-              "snippet": "mappings loom.officialMojangMappings()"
-            }
-          ]
-        },
-        {
-          "mc": "1.20.1",
-          "java": 17,
-          "note": "Версии Quilt не сверены с официальным источником — проверьте на quiltmc.org/en/dev перед сборкой.",
-          "vars": {
-            "gradle_version": "8.8",
-            "recipes_dir": "recipes",
-            "loot_dir": "loot_tables",
-            "loader_version": "0.26.4",
-            "loom_version": "1.9.+",
-            "qfapi_version": "7.5.0+0.100.0-1.20.1",
-            "quilt_mappings": "1.20.1+build.23"
-          },
-          "mappings": [
-            {
-              "id": "quilt",
-              "name": "Quilt Mappings",
-              "snippet": "mappings loom.layered { addLayer(quiltMappings.mappings(\"org.quiltmc:quilt-mappings:${project.quilt_mappings}:v2\")) }"
-            },
-            {
-              "id": "mojmap",
-              "name": "Mojang (official)",
-              "snippet": "mappings loom.officialMojangMappings()"
-            }
-          ]
-        }
-      ]
     }
   ]
 }

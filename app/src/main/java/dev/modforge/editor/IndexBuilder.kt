@@ -1,5 +1,6 @@
 package dev.modforge.editor
 
+import dev.modforge.tr
 import dev.modforge.net.Http
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -39,13 +40,13 @@ object IndexBuilder {
 
         fun check() { job?.ensureActive() }
 
-        onProgress("Ищу версию $mc", 0.01f)
+        onProgress(tr("Ищу версию $mc", "Looking up version $mc"), 0.01f)
         val manifest = json.parseToJsonElement(Http.get(MANIFEST)).jsonObject
         val versionUrl = manifest["versions"]!!.jsonArray
             .map { it.jsonObject }
             .firstOrNull { it["id"]?.jsonPrimitive?.content == mc }
             ?.get("url")?.jsonPrimitive?.content
-            ?: throw Unsupported("Версия $mc не найдена в списке Mojang")
+            ?: throw Unsupported(tr("Версия $mc не найдена в списке Mojang", "Version $mc not found in Mojang's list"))
         check()
         val downloads = json.parseToJsonElement(Http.get(versionUrl)).jsonObject["downloads"]!!.jsonObject
         val clientUrl = downloads["client"]!!.jsonObject["url"]!!.jsonPrimitive.content
@@ -55,33 +56,33 @@ object IndexBuilder {
             "official", "mojmap", null -> {
                 if (mojangMapUrl == null) IdentityMap
                 else {
-                    onProgress("Скачиваю маппинги Mojang", 0.05f)
+                    onProgress(tr("Скачиваю маппинги Mojang", "Downloading Mojang mappings"), 0.05f)
                     val f = File(work, "mojang-$mc.txt")
                     if (!f.isFile || f.length() == 0L) Http.download(mojangMapUrl, f) { _, _ -> check() }
                     check()
-                    onProgress("Читаю маппинги", 0.12f)
+                    onProgress(tr("Читаю маппинги", "Reading mappings"), 0.12f)
                     ProguardMap.parse(f.readText(Charsets.UTF_8))
                 }
             }
             "yarn" -> {
-                onProgress("Ищу Yarn для $mc", 0.05f)
+                onProgress(tr("Ищу Yarn для $mc", "Looking for Yarn for $mc"), 0.05f)
                 val arr = json.parseToJsonElement(Http.get("https://meta.fabricmc.net/v2/versions/yarn/$mc")).jsonArray
                 val ver = arr.firstOrNull()?.jsonObject?.get("version")?.jsonPrimitive?.content
-                    ?: throw Unsupported("Для $mc нет маппингов Yarn")
+                    ?: throw Unsupported(tr("Для $mc нет маппингов Yarn", "No Yarn mappings for $mc"))
                 val jar = File(work, "yarn-$ver.jar")
-                onProgress("Скачиваю маппинги Yarn", 0.08f)
+                onProgress(tr("Скачиваю маппинги Yarn", "Downloading Yarn mappings"), 0.08f)
                 if (!jar.isFile || jar.length() == 0L) {
                     Http.download("https://maven.fabricmc.net/net/fabricmc/yarn/$ver/yarn-$ver-mergedv2.jar", jar) { _, _ -> check() }
                 }
                 check()
-                onProgress("Читаю маппинги", 0.12f)
+                onProgress(tr("Читаю маппинги", "Reading mappings"), 0.12f)
                 val text = ZipFile(jar).use { z ->
-                    val e = z.getEntry("mappings/mappings.tiny") ?: throw Unsupported("В архиве Yarn нет mappings.tiny")
+                    val e = z.getEntry("mappings/mappings.tiny") ?: throw Unsupported(tr("В архиве Yarn нет mappings.tiny", "The Yarn archive has no mappings.tiny"))
                     z.getInputStream(e).bufferedReader(Charsets.UTF_8).readText()
                 }
                 TinyMap.parse(text)
             }
-            else -> throw Unsupported("Для маппингов «$mappingId» индекс пока не поддерживается")
+            else -> throw Unsupported(tr("Для маппингов «$mappingId» индекс пока не поддерживается", "Indexing isn't supported for \"$mappingId\" mappings yet"))
         }
         check()
 
@@ -90,12 +91,12 @@ object IndexBuilder {
             Http.download(clientUrl, clientJar) { done, total ->
                 check()
                 val frac = if (total > 0) done.toFloat() / total else 0.5f
-                onProgress("Скачиваю Minecraft $mc", 0.15f + 0.45f * frac)
+                onProgress(tr("Скачиваю Minecraft $mc", "Downloading Minecraft $mc"), 0.15f + 0.45f * frac)
             }
         }
         check()
 
-        onProgress("Разбираю классы", 0.62f)
+        onProgress(tr("Разбираю классы", "Parsing classes"), 0.62f)
         val raws = ArrayList<RawClass>()
         val total = ZipFile(clientJar).use { it.size() }.coerceAtLeast(1)
         var seen = 0
@@ -105,7 +106,7 @@ object IndexBuilder {
                 seen++
                 if (seen % 400 == 0) {
                     check()
-                    onProgress("Разбираю классы", 0.62f + 0.25f * (seen.toFloat() / total).coerceAtMost(1f))
+                    onProgress(tr("Разбираю классы", "Parsing classes"), 0.62f + 0.25f * (seen.toFloat() / total).coerceAtMost(1f))
                 }
                 if (e.isDirectory || !e.name.endsWith(".class") || e.name.startsWith("META-INF/")) continue
                 val raw = ClassFileReader.read(zin.readBytes()) ?: continue
@@ -119,8 +120,8 @@ object IndexBuilder {
         }
         check()
 
-        onProgress("Собираю индекс", 0.9f)
-        onProgress("Добавляю API загрузчика", 0.93f)
+        onProgress(tr("Собираю индекс", "Building index"), 0.9f)
+        onProgress(tr("Добавляю API загрузчика", "Adding loader API"), 0.93f)
         val apiRaws = LoaderIndex.read(loaderId, mc, work)
         check()
         val apiNames = if ((loaderId == "fabric" || loaderId == "quilt") && names !== IdentityMap) {
@@ -128,7 +129,6 @@ object IndexBuilder {
         } else IdentityMap
         val api = apiRaws.map { raw ->
             val c = toInfo(raw, apiNames)
-
             c.copy(
                 fields = c.fields.filter { "class_" !in it.type },
                 methods = c.methods.filter { m -> "class_" !in m.returns && m.params.none { "class_" in it } },
@@ -142,7 +142,7 @@ object IndexBuilder {
         tmp.writeText(json.encodeToString(IndexFile.serializer(), file), Charsets.UTF_8)
         check()
         if (!tmp.renameTo(out)) { tmp.copyTo(out, overwrite = true); tmp.delete() }
-        onProgress("Готово", 1f)
+        onProgress(tr("Готово", "Done"), 1f)
         classes.size
     }
 

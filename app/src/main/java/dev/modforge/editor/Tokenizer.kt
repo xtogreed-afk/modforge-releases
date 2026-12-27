@@ -20,11 +20,11 @@ class Token(val start: Int, val end: Int, val kind: Tok)
 
 object Tokenizer {
     private val JAVA_RX = Regex(
-        """(/\*[\s\S]*?(?:\*/|$))|(//[^\n]*)|("(?:\\.|[^"\\\n])*"?)|('(?:\\.|[^'\\\n])*'?)|(@[A-Za-z_]\w*)|(\b\d[\w.]*)|(\b[A-Za-z_]\w*\b)"""
+        """(/\*[\s\S]*?(?:\*/|$))|(//[^\n]*)|("(?:[^"\\\n]++|\\.)*+"?)|('(?:[^'\\\n]++|\\.)*+'?)|(@[A-Za-z_]\w*)|(\b\d[\w.]*)|(\b[A-Za-z_]\w*\b)"""
     )
-    private val JSON_RX = Regex(""""(?:\\.|[^"\\\n])*"?|\b-?\d[\w.+-]*|\b(?:true|false|null)\b""")
+    private val JSON_RX = Regex(""""(?:[^"\\\n]++|\\.)*+"?|\b-?\d[\w.+-]*|\b(?:true|false|null)\b""")
     private val CONF_RX = Regex(
-        """(#[^\n]*)|("(?:\\.|[^"\\\n])*"?)|('[^'\n]*'?)|((?m)^[ \t]*\[+[^\]\n]*\]*)|((?m)^[ \t]*[\w.\-]+(?=[ \t]*[=:]))|(\b\d[\w.]*)|\b(true|false)\b"""
+        """(#[^\n]*)|("(?:[^"\\\n]++|\\.)*+"?)|('[^'\n]*'?)|((?m)^[ \t]*\[+[^\]\n]*\]*)|((?m)^[ \t]*[\w.\-]+(?=[ \t]*[=:]))|(\b\d[\w.]*)|\b(true|false)\b"""
     )
 
     private val KEYWORDS = setOf(
@@ -33,7 +33,6 @@ object Tokenizer {
         "implements", "import", "instanceof", "int", "interface", "long", "native", "new", "package", "private",
         "protected", "public", "return", "short", "static", "strictfp", "super", "switch", "synchronized", "this",
         "throw", "throws", "transient", "try", "void", "volatile", "while", "true", "false", "null", "var", "record",
-
         "fun", "val", "object", "when", "is", "in", "as", "override", "plugins", "dependencies", "repositories",
     )
 

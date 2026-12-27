@@ -1,5 +1,7 @@
 package dev.modforge.editor
 
+import dev.modforge.L10n
+import dev.modforge.tr
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -23,11 +25,12 @@ class TreeClipboard {
             if (isEmpty) return null
             val n = paths.size
             val word = when {
-                n % 10 == 1 && n % 100 != 11 -> "элемент"
-                n % 10 in 2..4 && n % 100 !in 12..14 -> "элемента"
-                else -> "элементов"
+                L10n.en -> if (n == 1) "item" else "items"
+                n % 10 == 1 && n % 100 != 11 -> tr("элемент", "item")
+                n % 10 in 2..4 && n % 100 !in 12..14 -> tr("элемента", "items")
+                else -> tr("элементов", "items")
             }
-            return (if (mode == Mode.CUT) "Вырезано" else "Скопировано") + ": $n $word"
+            return (if (mode == Mode.CUT) tr("Вырезано", "Cut") else tr("Скопировано", "Copied")) + ": $n $word"
         }
 
     fun put(mode: Mode, rels: List<String>) {
@@ -50,11 +53,11 @@ class TreeClipboard {
 
     fun paste(root: File, destDir: String): Pasted {
         val m = mode
-        if (m == null || paths.isEmpty()) throw FileOpException("Буфер обмена пуст")
+        if (m == null || paths.isEmpty()) throw FileOpException(tr("Буфер обмена пуст", "Clipboard is empty"))
         val alive = paths.filter { File(root, it).exists() }
         if (alive.isEmpty()) {
             clear()
-            throw FileOpException("Скопированных файлов больше нет в проекте")
+            throw FileOpException(tr("Скопированных файлов больше нет в проекте", "The copied files are no longer in the project"))
         }
         val cut = m == Mode.CUT
         val moves = if (cut) FileOps.move(root, alive, destDir, Conflict.FAIL)

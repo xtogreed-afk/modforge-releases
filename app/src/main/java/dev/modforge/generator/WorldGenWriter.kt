@@ -1,5 +1,6 @@
 package dev.modforge.generator
 
+import dev.modforge.tr
 import dev.modforge.data.Mc
 
 data class OreGen(
@@ -25,11 +26,11 @@ object WorldGenWriter {
     fun supports(loaderId: String) = loaderId in setOf("fabric", "quilt", "forge", "neoforge")
 
     fun validate(g: OreGen): String? {
-        if (!NAME.matches(g.name)) return "Имя: a-z, 0-9, _; начинается с буквы (до 64 символов)"
-        if (g.veinSize !in 1..64) return "Размер жилы от 1 до 64"
-        if (g.veinsPerChunk !in 1..256) return "Жил на чанк от 1 до 256"
-        if (g.minY !in -64..320 || g.maxY !in -64..320) return "Высота от -64 до 320"
-        if (g.maxY < g.minY) return "Максимальная высота меньше минимальной"
+        if (!NAME.matches(g.name)) return tr("Имя: a-z, 0-9, _; начинается с буквы (до 64 символов)", "Name: a-z, 0-9, _; starts with a letter (up to 64 characters)")
+        if (g.veinSize !in 1..64) return tr("Размер жилы от 1 до 64", "Vein size must be 1 to 64")
+        if (g.veinsPerChunk !in 1..256) return tr("Жил на чанк от 1 до 256", "Veins per chunk must be 1 to 256")
+        if (g.minY !in -64..320 || g.maxY !in -64..320) return tr("Высота от -64 до 320", "Height must be -64 to 320")
+        if (g.maxY < g.minY) return tr("Максимальная высота меньше минимальной", "Max height is less than min height")
         return null
     }
 
@@ -112,7 +113,7 @@ object WorldGenWriter {
         return "package $pkg;\n\n" + imports.sorted().joinToString("\n") { "import $it;" } + "\n\n" +
             "public final class $CLASS {\n    private static final String NS = \"${c.modId}\";\n\n" +
             "    private $CLASS() {\n    }\n\n" +
-            "    /** Вызывается из главного класса: добавляет сгенерированные руды в биомы. */\n" +
+            tr("    /** Вызывается из главного класса: добавляет сгенерированные руды в биомы. */\n", "    /** Called from the main class: adds the generated ores to biomes. */\n") +
             "    public static void init() {\n        $BEGIN\n        $END\n    }\n}\n"
     }
 
@@ -134,16 +135,16 @@ object WorldGenWriter {
     }
 
     fun apply(c: RegContext, g: OreGen, mainClass: String, mainSrc: String, src: String?): WorldGenResult {
-        require(usesJavaHook(c.loaderId)) { "Для ${c.loaderId} Java-код не нужен" }
+        require(usesJavaHook(c.loaderId)) { tr("Для ${c.loaderId} Java-код не нужен", "${c.loaderId} needs no Java code") }
         validate(g)?.let { throw IllegalArgumentException(it) }
         val pkg = PACKAGE.find(mainSrc)?.groupValues?.get(1)
-            ?: throw IllegalArgumentException("В главном классе нет строки package")
+            ?: throw IllegalArgumentException(tr("В главном классе нет строки package", "The main class has no package line"))
         if (src != null && "// modforge:${g.name}\n" in src.replace("\r\n", "\n")) {
-            throw IllegalArgumentException("Генерация «${g.name}» уже есть в $CLASS.java")
+            throw IllegalArgumentException(tr("Генерация «${g.name}» уже есть в $CLASS.java", "Generation “${g.name}” already exists in $CLASS.java"))
         }
         val base = src ?: skeleton(c, pkg)
         val i = base.indexOf(END)
-        if (i < 0) throw IllegalArgumentException("В $CLASS.java нет строки $END. Верните её или удалите файл, чтобы создать заново")
+        if (i < 0) throw IllegalArgumentException(tr("В $CLASS.java нет строки $END. Верните её или удалите файл, чтобы создать заново", "$CLASS.java has no $END line. Restore it or delete the file to recreate it"))
         val lineStart = base.lastIndexOf('\n', i) + 1
         val out = base.substring(0, lineStart) + entry(c, g.name) + base.substring(lineStart)
         val (newMain, note) = RegistryWriter.patchMain(mainSrc, c, mainClass, CLASS)

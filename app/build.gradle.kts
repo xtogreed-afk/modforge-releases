@@ -13,8 +13,8 @@ android {
         applicationId = "dev.modforge"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10
-        versionName = "0.5.4"
+        versionCode = 11
+        versionName = "0.5.5"
     }
 
     signingConfigs {
@@ -32,7 +32,6 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-
             signingConfig = signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
@@ -51,6 +50,7 @@ android {
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
+        optIn.add("androidx.compose.material3.ExperimentalMaterial3ExpressiveApi")
     }
 }
 
@@ -78,4 +78,5 @@ dependencies {
     implementation("dev.rikka.shizuku:provider:13.1.5")
 
     implementation("com.google.firebase:firebase-messaging:25.1.2")
+    implementation("com.google.firebase:firebase-analytics:23.2.0")
 }

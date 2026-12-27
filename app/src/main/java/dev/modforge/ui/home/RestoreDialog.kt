@@ -1,5 +1,6 @@
 package dev.modforge.ui.home
 
+import dev.modforge.tr
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -26,14 +27,14 @@ fun RestoreDialog(onRestored: () -> Unit) {
     if (found.isEmpty()) return
     AlertDialog(
         onDismissRequest = { GitHubBackup.declined = true; found = emptyList() },
-        title = { Text("Перенести проекты?") },
-        text = { Text("На GitHub есть копии, которых нет в приложении: " + found.joinToString { it.modId }) },
+        title = { Text(tr("Перенести проекты?", "Import projects?")) },
+        text = { Text(tr("На GitHub есть копии, которых нет в приложении: ", "GitHub has backups that aren't in the app: ") + found.joinToString { it.modId }) },
         confirmButton = {
             TextButton(onClick = {
                 GitHubBackup.restoreAsync(context, found, onRestored)
                 found = emptyList()
-            }) { Text("Перенести") }
+            }) { Text(tr("Перенести", "Import")) }
         },
-        dismissButton = { TextButton(onClick = { GitHubBackup.declined = true; found = emptyList() }) { Text("Не сейчас") } },
+        dismissButton = { TextButton(onClick = { GitHubBackup.declined = true; found = emptyList() }) { Text(tr("Не сейчас", "Not now")) } },
     )
 }

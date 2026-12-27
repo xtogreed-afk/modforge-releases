@@ -37,6 +37,12 @@ private val LightFallback: ColorScheme = lightColorScheme(
     surfaceContainerLowest = Color(0xFFFFFFFF), surfaceContainerLow = Color(0xFFF2F5EB),
     surfaceContainer = Color(0xFFECEFE5), surfaceContainerHigh = Color(0xFFE6E9E0),
     surfaceContainerHighest = Color(0xFFE1E4DA),
+    primaryFixed = Color(0xFFA0F598), primaryFixedDim = Color(0xFF85D97E),
+    onPrimaryFixed = Color(0xFF002204), onPrimaryFixedVariant = Color(0xFF005313),
+    secondaryFixed = Color(0xFFD6E8CE), secondaryFixedDim = Color(0xFFBACCB3),
+    onSecondaryFixed = Color(0xFF111F0F), onSecondaryFixedVariant = Color(0xFF3B4B38),
+    tertiaryFixed = Color(0xFFBCEBF2), tertiaryFixedDim = Color(0xFFA1CED5),
+    onTertiaryFixed = Color(0xFF001F23), onTertiaryFixedVariant = Color(0xFF1F4D53),
 )
 
 private val DarkFallback: ColorScheme = darkColorScheme(
@@ -56,6 +62,12 @@ private val DarkFallback: ColorScheme = darkColorScheme(
     surfaceContainerLowest = Color(0xFF0B0F0A), surfaceContainerLow = Color(0xFF191D17),
     surfaceContainer = Color(0xFF1D211B), surfaceContainerHigh = Color(0xFF272B25),
     surfaceContainerHighest = Color(0xFF323630),
+    primaryFixed = Color(0xFFA0F598), primaryFixedDim = Color(0xFF85D97E),
+    onPrimaryFixed = Color(0xFF002204), onPrimaryFixedVariant = Color(0xFF005313),
+    secondaryFixed = Color(0xFFD6E8CE), secondaryFixedDim = Color(0xFFBACCB3),
+    onSecondaryFixed = Color(0xFF111F0F), onSecondaryFixedVariant = Color(0xFF3B4B38),
+    tertiaryFixed = Color(0xFFBCEBF2), tertiaryFixedDim = Color(0xFFA1CED5),
+    onTertiaryFixed = Color(0xFF001F23), onTertiaryFixedVariant = Color(0xFF1F4D53),
 )
 
 private val ModForgeShapes = Shapes(
@@ -64,6 +76,9 @@ private val ModForgeShapes = Shapes(
     medium = RoundedCornerShape(20.dp),
     large = RoundedCornerShape(28.dp),
     extraLarge = RoundedCornerShape(40.dp),
+    largeIncreased = RoundedCornerShape(32.dp),
+    extraLargeIncreased = RoundedCornerShape(48.dp),
+    extraExtraLarge = RoundedCornerShape(56.dp),
 )
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

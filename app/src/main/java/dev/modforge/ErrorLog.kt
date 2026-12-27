@@ -12,7 +12,6 @@ object ErrorLog {
 
     fun append(file: File, header: String, error: Throwable) {
         val time = SimpleDateFormat("dd.MM.yyyy HH:mm:ss", Locale.US).format(Date())
-
         val text = "$time · $header\n${error.stackTraceToString().take(LIMIT / 2)}\n" + read(file)
         file.writeText(text.take(LIMIT), Charsets.UTF_8)
     }

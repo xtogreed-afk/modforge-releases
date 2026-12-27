@@ -1,8 +1,8 @@
 package dev.modforge.ui.project
 
+import dev.modforge.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -53,7 +53,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.modforge.editor.FileOps
@@ -63,9 +62,9 @@ import java.io.File
 private class Entry(val rel: String, val name: String, val isDir: Boolean, val info: String)
 
 private fun size(bytes: Long): String = when {
-    bytes < 1024 -> "$bytes Б"
-    bytes < 1024 * 1024 -> "${bytes / 1024} КБ"
-    else -> "%.1f МБ".format(bytes / 1048576.0)
+    bytes < 1024 -> tr("$bytes Б", "$bytes B")
+    bytes < 1024 * 1024 -> tr("${bytes / 1024} КБ", "${bytes / 1024} KB")
+    else -> tr("%.1f МБ", "%.1f MB").format(bytes / 1048576.0)
 }
 
 private fun entries(root: File, dir: String, hidden: Set<String>): List<Entry> =
@@ -74,7 +73,7 @@ private fun entries(root: File, dir: String, hidden: Set<String>): List<Entry> =
         .sortedWith(compareBy({ !it.isDirectory }, { it.name.lowercase() }))
         .map { f ->
             val rel = if (dir.isEmpty()) f.name else "$dir/${f.name}"
-            val info = if (f.isDirectory) "Элементов: ${f.list().orEmpty().count { it !in hidden }}" else size(f.length())
+            val info = if (f.isDirectory) tr("Элементов: ${f.list().orEmpty().count { it !in hidden }}", "Items: ${f.list().orEmpty().count { it !in hidden }}") else size(f.length())
             Entry(rel, f.name, f.isDirectory, info)
         }
 
@@ -104,7 +103,6 @@ fun FileManagerScreen(
     }
 
     fun up() = if (dir.isEmpty()) onClose() else onDir(FileOps.parentOf(dir))
-
     BackHandler { if (selection.active) selection.clear() else up() }
 
     Surface(Modifier.fillMaxSize()) {
@@ -115,7 +113,6 @@ fun FileManagerScreen(
                         selection.count,
                         SelectionActions(
                             onClose = selectionActions.onClose,
-
                             onSelectAll = { selection.selectAll(list.map { it.rel }.filterNot(FileOps::isService)) },
                             onCut = selectionActions.onCut,
                             onCopy = selectionActions.onCopy,
@@ -130,10 +127,10 @@ fun FileManagerScreen(
                 } else {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = ::up) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, if (dir.isEmpty()) "Закрыть" else "На папку выше")
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, if (dir.isEmpty()) tr("Закрыть", "Close") else tr("На папку выше", "Up one folder"))
                         }
                         Column(Modifier.weight(1f)) {
-                            Text("Файлы", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(tr("Файлы", "Files"), style = MaterialTheme.typography.titleMediumEmphasized)
                             Text(
                                 if (dir.isEmpty()) title else "$title/$dir",
                                 style = MaterialTheme.typography.labelSmall, maxLines = 1,
@@ -141,49 +138,46 @@ fun FileManagerScreen(
                                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                             )
                         }
-                        TextButton(onClick = onClose) { Text("Закрыть") }
+                        TextButton(onClick = onClose) { Text(tr("Закрыть", "Close")) }
                     }
-
                     if (dir.isNotEmpty() && FileOps.isService(dir)) Text(
-                        "Служебная папка: только просмотр",
+                        tr("Служебная папка: только просмотр", "System folder: read-only"),
                         style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     ) else Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
-                        IconButton(onClick = { tree.onNew(dir, false) }) { Icon(Icons.AutoMirrored.Rounded.NoteAdd, "Новый файл") }
-                        IconButton(onClick = { tree.onNew(dir, true) }) { Icon(Icons.Rounded.CreateNewFolder, "Новая папка") }
+                        IconButton(onClick = { tree.onNew(dir, false) }) { Icon(Icons.AutoMirrored.Rounded.NoteAdd, tr("Новый файл", "New file")) }
+                        IconButton(onClick = { tree.onNew(dir, true) }) { Icon(Icons.Rounded.CreateNewFolder, tr("Новая папка", "New folder")) }
                         if (tree.clipSummary() != null) {
-                            IconButton(onClick = { tree.onPaste(dir) }) { Icon(Icons.Rounded.ContentPaste, "Вставить") }
+                            IconButton(onClick = { tree.onPaste(dir) }) { Icon(Icons.Rounded.ContentPaste, tr("Вставить", "Paste")) }
                         }
                         TextButton(onClick = { tree.onImport(dir) }) {
                             Icon(Icons.Rounded.FileDownload, null)
                             Spacer(Modifier.width(4.dp))
-                            Text("Импорт")
+                            Text(tr("Импорт", "Import"))
                         }
-
                         TextButton(onClick = { if (dir.isEmpty()) selectionActions.onExportAll() else tree.onExport(dir) }) {
                             Icon(Icons.Rounded.FileUpload, null)
                             Spacer(Modifier.width(4.dp))
-                            Text("Экспорт в папку")
+                            Text(tr("Экспорт в папку", "Export to folder"))
                         }
                     }
                 }
                 HorizontalDivider()
+                val motion = MaterialTheme.motionScheme
                 AnimatedContent(
                     targetState = dir,
                     modifier = Modifier.fillMaxSize(),
                     transitionSpec = {
-
                         val side = if (targetState.length > initialState.length) 1 else -1
-                        (slideInHorizontally(tween(FOLDER_ANIM_MS)) { side * it / 4 } + fadeIn(tween(FOLDER_ANIM_MS))) togetherWith
-                            (slideOutHorizontally(tween(FOLDER_ANIM_MS)) { -side * it / 4 } + fadeOut(tween(FOLDER_ANIM_MS / 2)))
+                        (slideInHorizontally(motion.defaultSpatialSpec()) { side * it / 4 } + fadeIn(motion.defaultEffectsSpec())) togetherWith
+                            (slideOutHorizontally(motion.defaultSpatialSpec()) { -side * it / 4 } + fadeOut(motion.fastEffectsSpec()))
                     },
                     label = "dir",
                 ) { shownDir ->
-
                     val list = remember(shownDir, refreshKey) { entries(root, shownDir, hidden) }
                     if (list.isEmpty()) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("Папка пуста", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(tr("Папка пуста", "Folder is empty"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } else LazyColumn(Modifier.fillMaxSize()) {
                         items(list, key = { it.rel }) { e ->
@@ -207,17 +201,16 @@ fun FileManagerScreen(
                                 if (selecting && !FileOps.isService(e.rel)) {
                                     Icon(
                                         if (checked) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-                                        if (checked) "Выбрано" else "Не выбрано",
+                                        if (checked) tr("Выбрано", "Selected") else tr("Не выбрано", "Not selected"),
                                         Modifier.size(20.dp),
                                         tint = if (checked && !covered) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
                                     )
                                     Spacer(Modifier.width(12.dp))
-
                                 }
                                 if (e.isDir) FolderIcon(
                                     e.rel,
                                     (if (selecting) Modifier.combinedClickable(onClick = { onDir(e.rel) }) else Modifier).size(28.dp),
-                                    description = if (selecting) "Открыть папку" else null,
+                                    description = if (selecting) tr("Открыть папку", "Open folder") else null,
                                 ) else Icon(
                                     Icons.Rounded.Description, null, Modifier.size(28.dp),
                                     tint = MaterialTheme.colorScheme.primary,

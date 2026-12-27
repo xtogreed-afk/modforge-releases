@@ -1,5 +1,6 @@
 package dev.modforge.build
 
+import dev.modforge.tr
 import android.app.job.JobInfo
 import android.app.job.JobParameters
 import android.app.job.JobScheduler
@@ -62,6 +63,14 @@ object GitHubBackup {
 
     private fun projects(context: Context) = File(context.filesDir, "projects")
 
+    fun forget(context: Context, modId: String) {
+        val prefs = prefs(context)
+        val edit = prefs.edit()
+        prefs.all.keys.filter { (it.startsWith("name_") || it.startsWith("stamp_")) && it.substringAfterLast('/') == modId }
+            .forEach { edit.remove(it) }
+        edit.apply()
+    }
+
     fun start(context: Context) {
         val app = context.applicationContext
         val scheduler = app.getSystemService(JobScheduler::class.java)
@@ -86,7 +95,7 @@ object GitHubBackup {
     private fun list(api: GitHubApi, repo: String): List<Remote> {
         val r = api.request("GET", "/repos/$repo/contents/projects")
         if (r.code == 404) return emptyList()
-        if (!r.ok) throw BuildException("GitHub ответил ${r.code}")
+        if (!r.ok) throw BuildException(tr("GitHub ответил ${r.code}", "GitHub returned ${r.code}"))
         return Json.parseToJsonElement(r.body).jsonArray.map { it.jsonObject }.mapNotNull {
             val name = it.getValue("name").jsonPrimitive.content
             if (!name.endsWith(".zip")) null
@@ -101,8 +110,8 @@ object GitHubBackup {
                 put("name", NAME); put("private", true); put("auto_init", true)
             })
         }
-        if (!r.ok) throw BuildException("GitHub ответил ${r.code}")
-        if (!r.json().getValue("private").jsonPrimitive.boolean) throw BuildException("Репозиторий $NAME открыт всем: сделайте его приватным")
+        if (!r.ok) throw BuildException(tr("GitHub ответил ${r.code}", "GitHub returned ${r.code}") + GitHubConfig.accessHint())
+        if (!r.json().getValue("private").jsonPrimitive.boolean) throw BuildException(tr("Репозиторий $NAME открыт всем: сделайте его приватным", "Repository $NAME is public: make it private"))
     }
 
     @Synchronized
@@ -137,25 +146,23 @@ object GitHubBackup {
                 }.toByteArray()
                 if (bytes.size > LIMIT) return@forEachIndexed
                 val key = "name_$repo/${dir.name}"
-
                 val name = prefs.getString(key, null)
                     ?: if (dir.name in remote) "${dir.name}~${System.currentTimeMillis()}" else dir.name
                 val r = api.request("PUT", "/repos/$repo/contents/projects/$name.zip", buildJsonObject {
-                    put("message", "Бэкап ${dir.name}")
+                    put("message", tr("Бэкап ${dir.name}", "Backup ${dir.name}"))
                     put("content", Base64.encodeToString(bytes, Base64.NO_WRAP))
                     remote[name]?.let { put("sha", it.sha) }
                 }, timeoutMs = 120_000)
-                if (!r.ok) throw BuildException("GitHub ответил ${r.code}")
+                if (!r.ok) throw BuildException(tr("GitHub ответил ${r.code}", "GitHub returned ${r.code}"))
                 prefs.edit().putString(key, name).putString("stamp_$repo/${dir.name}", stamp).apply()
                 saved++
             }
             prefs.edit().remove("error").putLong("last", System.currentTimeMillis()).apply()
-            tell(context, "Сохранено проектов: $saved из ${changed.size}")
+            tell(context, tr("Сохранено проектов: $saved из ${changed.size}", "Projects saved: $saved of ${changed.size}"))
         } catch (e: Exception) {
-
             if (prefs(context).getString("error", null) != e.message) {
                 prefs(context).edit().putString("error", e.message).apply()
-                tell(context, "Бэкап не удался: ${e.message}")
+                tell(context, tr("Бэкап не удался: ${e.message}", "Backup failed: ${e.message}"))
             }
         }
     }
@@ -181,7 +188,7 @@ object GitHubBackup {
                 val target = File(projects(context), item.modId)
                 if (target.exists()) return@forEachIndexed
                 val r = api.request("GET", "/repos/$repo/git/blobs/${item.sha}", timeoutMs = 120_000)
-                if (!r.ok) throw BuildException("GitHub ответил ${r.code}")
+                if (!r.ok) throw BuildException(tr("GitHub ответил ${r.code}", "GitHub returned ${r.code}"))
                 val bytes = Base64.decode(r.json().getValue("content").jsonPrimitive.content, Base64.DEFAULT)
                 temp.deleteRecursively()
                 temp.mkdirs()
@@ -203,12 +210,11 @@ object GitHubBackup {
                         .apply()
                 }
             } catch (e: Exception) {
-
             } finally {
                 temp.deleteRecursively()
             }
         }
-        Notifications.backupDone(context, "Перенесено проектов: $done из ${items.size}")
+        Notifications.backupDone(context, tr("Перенесено проектов: $done из ${items.size}", "Projects transferred: $done of ${items.size}"))
         return done
     }
 

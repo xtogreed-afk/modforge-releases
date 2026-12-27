@@ -1,5 +1,7 @@
 package dev.modforge.ui.project
 
+import dev.modforge.ui.components.MfScreen
+import dev.modforge.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,6 +24,8 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Inventory2
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material.icons.rounded.ViewInAr
 import androidx.compose.material.icons.rounded.Add
@@ -36,50 +40,50 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.modforge.ui.components.Badges
 import dev.modforge.ui.components.ShapeBadge
-import dev.modforge.ui.components.cardBorder
 import dev.modforge.ui.theme.Spacing
 
 private class Tool(val kind: CreateKind, val title: String, val text: String, val icon: ImageVector)
 
 private val SECTIONS = listOf(
-    "Игровые вещи" to listOf(
-        Tool(CreateKind.REGISTRY, "Блок или предмет", "Регистрация в коде", Icons.Rounded.Add),
-        Tool(CreateKind.PRESET, "Заготовки", "Руда, еда, плиты, ступени", Icons.Rounded.AutoAwesome),
-        Tool(CreateKind.MOB, "Моб", "Из модели Blockbench", Icons.Rounded.Extension),
+    tr("Игровые вещи", "Game content") to listOf(
+        Tool(CreateKind.REGISTRY, tr("Блок или предмет", "Block or item"), tr("Регистрация в коде", "Registration in code"), Icons.Rounded.Add),
+        Tool(CreateKind.PRESET, tr("Заготовки", "Presets"), tr("Руда, еда, плиты, ступени", "Ore, food, slabs, stairs"), Icons.Rounded.AutoAwesome),
+        Tool(CreateKind.MOB, tr("Моб", "Mob"), tr("Из модели Blockbench", "From a Blockbench model"), Icons.Rounded.Extension),
     ),
-    "Правила игры" to listOf(
-        Tool(CreateKind.RECIPE, "Рецепт", "Верстак, печь, кузница", Icons.Rounded.Description),
-        Tool(CreateKind.LOOT, "Лут-таблица", "Что выпадает из блока", Icons.Rounded.Inventory2),
-        Tool(CreateKind.TAG, "Теги", "Группы блоков и предметов", Icons.Rounded.Tag),
-        Tool(CreateKind.ADVANCEMENT, "Достижение", "Цели для игрока", Icons.Rounded.EmojiEvents),
+    tr("Правила игры", "Game rules") to listOf(
+        Tool(CreateKind.RECIPE, tr("Рецепт", "Recipe"), tr("Верстак, печь, кузница", "Crafting, furnace, smithing"), Icons.Rounded.Description),
+        Tool(CreateKind.LOOT, tr("Лут-таблица", "Loot table"), tr("Что выпадает из блока", "What a block drops"), Icons.Rounded.Inventory2),
+        Tool(CreateKind.TAG, tr("Теги", "Tags"), tr("Группы блоков и предметов", "Block and item groups"), Icons.Rounded.Tag),
+        Tool(CreateKind.ADVANCEMENT, tr("Достижение", "Advancement"), tr("Цели для игрока", "Goals for the player"), Icons.Rounded.EmojiEvents),
     ),
-    "Внешний вид" to listOf(
-        Tool(CreateKind.TEXTURE, "Текстуры", "Пиксельный редактор", Icons.Rounded.Brush),
-        Tool(CreateKind.MODEL, "Модель", "Блока или предмета", Icons.Rounded.ViewInAr),
-        Tool(CreateKind.IMPORT, "Импорт", "Готовые модели и картинки", Icons.Rounded.Download),
+    tr("Внешний вид", "Appearance") to listOf(
+        Tool(CreateKind.TEXTURE, tr("Текстуры", "Textures"), tr("Пиксельный редактор", "Pixel editor"), Icons.Rounded.Brush),
+        Tool(CreateKind.MODEL, tr("Модель", "Model"), tr("Блока или предмета", "For a block or item"), Icons.Rounded.ViewInAr),
+        Tool(CreateKind.IMPORT, tr("Импорт", "Import"), tr("Готовые модели и картинки", "Ready-made models and images"), Icons.Rounded.Download),
     ),
-    "Код" to listOf(
-        Tool(CreateKind.MIXIN, "Mixin", "Изменить поведение игры", Icons.Rounded.Code),
+    tr("Код", "Code") to listOf(
+        Tool(CreateKind.MIXIN, "Mixin", tr("Изменить поведение игры", "Change game behavior"), Icons.Rounded.Code),
+    ),
+    tr("О моде", "About the mod") to listOf(
+        Tool(CreateKind.META, tr("Метаданные", "Metadata"), tr("Версия, автор, значок", "Version, author, icon"), Icons.Rounded.Tune),
+        Tool(CreateKind.LANG, tr("Название в игре", "In-game name"), tr("Переводы (lang)", "Translations (lang)"), Icons.Rounded.Language),
     ),
 )
 
 @Composable
 internal fun Workshop(onClose: () -> Unit, onPick: (CreateKind) -> Unit) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        ToolSurface(onClose) {
+        MfScreen(tr("Мастерская", "Workshop"), onClose) { insets ->
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(150.dp),
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().padding(insets),
                 contentPadding = PaddingValues(Spacing.xl),
                 horizontalArrangement = Arrangement.spacedBy(Spacing.m),
                 verticalArrangement = Arrangement.spacedBy(Spacing.m),
             ) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Text("Мастерская", style = MaterialTheme.typography.headlineLarge)
-                }
                 SECTIONS.forEachIndexed { section, (title, tools) ->
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        Text(title, Modifier.padding(top = Spacing.s), style = MaterialTheme.typography.titleLarge)
+                        Text(title, Modifier.padding(top = Spacing.s), style = MaterialTheme.typography.titleLargeEmphasized)
                     }
                     items(tools) { tool -> ToolCard(tool, section) { onPick(tool.kind) } }
                 }
@@ -103,8 +107,8 @@ private fun ToolCard(tool: Tool, section: Int, onClick: () -> Unit) {
         else -> Badges.sunny()
     }
     Surface(
-        onClick = onClick, shape = MaterialTheme.shapes.large, color = colors.surfaceContainerLow,
-        border = cardBorder(), modifier = Modifier.fillMaxWidth(),
+        onClick = onClick, shape = MaterialTheme.shapes.large, color = colors.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.heightIn(min = 150.dp).padding(Spacing.l)) {
             ShapeBadge(tool.icon, container, content, shape = shape, size = 56.dp)

@@ -7,7 +7,6 @@ enum class FolderKind {
         fun of(rel: String): FolderKind {
             val parts = rel.split('/')
             val above = parts.dropLast(1)
-
             if ("java" in above) return PLAIN
             val inResources = "resources" in above || "res" in above
             return when (parts.last()) {

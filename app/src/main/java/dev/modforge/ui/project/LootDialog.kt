@@ -1,5 +1,10 @@
 package dev.modforge.ui.project
 
+import dev.modforge.ui.components.MfDraft
+import dev.modforge.ui.components.MfBottomAction
+import androidx.compose.foundation.layout.fillMaxSize
+import dev.modforge.ui.components.MfScreen
+import dev.modforge.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -9,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -45,16 +49,17 @@ fun LootDialog(
     fileExists: (String) -> Boolean,
     onDismiss: () -> Unit,
     onCreate: (relPath: String, json: String) -> String?,
+    initialBlock: String = "",
 ) {
     var kind by remember { mutableStateOf(LootKind.SELF) }
-    var block by remember { mutableStateOf("") }
+    var block by remember { mutableStateOf(initialBlock) }
     var drop by remember { mutableStateOf("") }
     var minText by remember { mutableStateOf("1") }
     var maxText by remember { mutableStateOf("1") }
     var error by remember { mutableStateOf<String?>(null) }
 
     val draft = LootDraft(kind, block.trim(), drop, minText.toIntOrNull() ?: 0, maxText.toIntOrNull() ?: 0)
-    val problem = if (block.isEmpty()) "Укажите имя блока" else LootWriter.validate(draft)
+    val problem = if (block.isEmpty()) tr("Укажите имя блока", "Enter the block name") else LootWriter.validate(draft)
     val rel = LootWriter.relativePath(modId, lootDir, block.trim())
     val preview = if (problem == null) LootWriter.build(modId, draft, mcVersion) else ""
 
@@ -68,12 +73,12 @@ fun LootDialog(
     }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        ToolSurface(onDismiss) {
+        MfScreen(tr("Лут-таблица блока", "Block loot table"), onDismiss, subtitle = tr("Что выпадает из блока", "What the block drops")) { insets ->
+            MfDraft(kind, block, drop, minText, maxText)
             Column(
-                Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+                Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text("Лут-таблица блока", style = MaterialTheme.typography.titleLarge)
 
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     LootKind.values().forEach { k ->
@@ -84,7 +89,7 @@ fun LootDialog(
                 OutlinedTextField(
                     value = block,
                     onValueChange = { block = it; error = null },
-                    label = { Text("Имя блока (id без namespace)") },
+                    label = { Text(tr("Имя блока (id без namespace)", "Block name (id without namespace)")) },
                     supportingText = { Text(rel, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -95,8 +100,8 @@ fun LootDialog(
                     OutlinedTextField(
                         value = drop,
                         onValueChange = { drop = it; error = null },
-                        label = { Text("Что выпадает") },
-                        supportingText = { Text("namespace:name. Без namespace — minecraft:") },
+                        label = { Text(tr("Что выпадает", "Drops")) },
+                        supportingText = { Text(tr("namespace:name. Без namespace — minecraft:", "namespace:name. No namespace means minecraft:")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -106,14 +111,14 @@ fun LootDialog(
                         OutlinedTextField(
                             value = minText,
                             onValueChange = { minText = it.filter(Char::isDigit).take(2); error = null },
-                            label = { Text("Мин.") },
+                            label = { Text(tr("Мин.", "Min")) },
                             singleLine = true,
                             modifier = Modifier.width(100.dp),
                         )
                         OutlinedTextField(
                             value = maxText,
                             onValueChange = { maxText = it.filter(Char::isDigit).take(2); error = null },
-                            label = { Text("Макс.") },
+                            label = { Text(tr("Макс.", "Max")) },
                             singleLine = true,
                             modifier = Modifier.width(100.dp),
                         )
@@ -127,7 +132,7 @@ fun LootDialog(
                         fontSize = 12.sp,
                         lineHeight = 16.sp,
                         modifier = Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(MaterialTheme.shapes.small)
                             .background(MaterialTheme.colorScheme.surfaceVariant)
                             .horizontalScroll(rememberScrollState())
                             .padding(10.dp),
@@ -139,15 +144,9 @@ fun LootDialog(
                     Text(shown, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
 
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text("Отмена") }
-                    TextButton(
-                        enabled = problem == null,
-                        onClick = {
-                            error = if (fileExists(rel)) "Такой файл уже есть" else onCreate(rel, preview)
-                        },
-                    ) { Text("Создать") }
-                }
+                MfBottomAction(tr("Создать", "Create"), enabled = problem == null) {
+                            error = if (fileExists(rel)) tr("Такой файл уже есть", "This file already exists") else onCreate(rel, preview)
+                        }
             }
         }
     }

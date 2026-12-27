@@ -1,5 +1,6 @@
 package dev.modforge.ui.project
 
+import dev.modforge.tr
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,7 +28,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 class SelectionActions(
@@ -39,7 +39,6 @@ class SelectionActions(
     val onMoveTo: () -> Unit,
     val onCopyTo: () -> Unit,
     val onExport: () -> Unit,
-
     val onExportAll: () -> Unit,
     val onDelete: () -> Unit,
 )
@@ -49,24 +48,24 @@ fun TreeSelectionBar(count: Int, a: SelectionActions) {
     Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = a.onClose) { Icon(Icons.Rounded.Close, "Выйти из режима выбора") }
+                IconButton(onClick = a.onClose) { Icon(Icons.Rounded.Close, tr("Выйти из режима выбора", "Exit selection mode")) }
                 Spacer(Modifier.width(4.dp))
                 Text(
-                    "$count выбрано", maxLines = 1, modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                    tr("$count выбрано", "$count selected"), maxLines = 1, modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMediumEmphasized,
                 )
-                IconButton(onClick = a.onExport) { Icon(Icons.Rounded.FileUpload, "Экспорт в папку") }
-                IconButton(onClick = a.onSelectAll) { Icon(Icons.Rounded.SelectAll, "Выбрать всё") }
+                IconButton(onClick = a.onExport) { Icon(Icons.Rounded.FileUpload, tr("Экспорт в папку", "Export to folder")) }
+                IconButton(onClick = a.onSelectAll) { Icon(Icons.Rounded.SelectAll, tr("Выбрать всё", "Select all")) }
             }
             Row(Modifier.fillMaxWidth()) {
-                BarAction("Вырезать", Icons.Rounded.ContentCut, a.onCut, Modifier.weight(1f))
-                BarAction("Копировать", Icons.Rounded.ContentCopy, a.onCopy, Modifier.weight(1f))
-                BarAction("Дублировать", Icons.Rounded.FileCopy, a.onDuplicate, Modifier.weight(1f))
+                BarAction(tr("Вырезать", "Cut"), Icons.Rounded.ContentCut, a.onCut, Modifier.weight(1f))
+                BarAction(tr("Копировать", "Copy"), Icons.Rounded.ContentCopy, a.onCopy, Modifier.weight(1f))
+                BarAction(tr("Дублировать", "Duplicate"), Icons.Rounded.FileCopy, a.onDuplicate, Modifier.weight(1f))
             }
             Row(Modifier.fillMaxWidth()) {
-                BarAction("Переместить в…", Icons.AutoMirrored.Rounded.DriveFileMove, a.onMoveTo, Modifier.weight(1f))
-                BarAction("Копировать в…", Icons.Rounded.FolderCopy, a.onCopyTo, Modifier.weight(1f))
-                BarAction("Удалить", Icons.Rounded.Delete, a.onDelete, Modifier.weight(1f))
+                BarAction(tr("Переместить в…", "Move to…"), Icons.AutoMirrored.Rounded.DriveFileMove, a.onMoveTo, Modifier.weight(1f))
+                BarAction(tr("Копировать в…", "Copy to…"), Icons.Rounded.FolderCopy, a.onCopyTo, Modifier.weight(1f))
+                BarAction(tr("Удалить", "Delete"), Icons.Rounded.Delete, a.onDelete, Modifier.weight(1f))
             }
         }
     }
@@ -78,7 +77,6 @@ private fun BarAction(text: String, icon: ImageVector, onClick: () -> Unit, modi
         modifier.clip(MaterialTheme.shapes.medium).clickable(onClick = onClick).padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-
         Icon(icon, null)
         Text(text, style = MaterialTheme.typography.labelSmall, maxLines = 1)
     }

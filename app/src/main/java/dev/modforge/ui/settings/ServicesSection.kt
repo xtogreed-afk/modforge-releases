@@ -1,5 +1,6 @@
 package dev.modforge.ui.settings
 
+import dev.modforge.tr
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +37,7 @@ import dev.modforge.build.BuildController
 import dev.modforge.build.BuildSettings
 import dev.modforge.build.RemoteConfig
 import dev.modforge.support.SupportStore
+import dev.modforge.build.GitHubConfig
 import dev.modforge.ui.login.GitHubLoginPanel
 import java.io.File
 import java.text.SimpleDateFormat
@@ -43,11 +45,8 @@ import java.util.Date
 import java.util.Locale
 
 class IndexControls(
-
     val download: () -> Unit,
-
     val status: String?,
-
     val changed: () -> Unit,
 )
 
@@ -63,7 +62,7 @@ internal fun Service(title: String, status: String, content: @Composable () -> U
                 Text(title)
                 Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, if (open) "Свернуть" else "Развернуть")
+            Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, if (open) tr("Свернуть", "Collapse") else tr("Развернуть", "Expand"))
         }
         if (open) Column(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -84,16 +83,21 @@ fun GitHubService(modId: String?) {
         if (modId == null) mods = (context.applicationContext as ModForgeApp).repo.listProjects().map { it.config.modId }
     }
 
-    Service("GitHub", if (login.isBlank()) "Вход не выполнен" else "Вошли как $login · ветка ${settings.branch}") {
+    Service("GitHub", if (login.isBlank()) tr("Вход не выполнен", "Not signed in") else tr("Вошли как $login · ветка ${settings.branch}", "Signed in as $login · branch ${settings.branch}")) {
         if (login.isBlank()) {
             GitHubLoginPanel(settings) { login = settings.login }
         } else {
-            TextButton(onClick = { settings.signOut(); login = "" }, enabled = !building) { Text("Выйти из GitHub") }
+            if (GitHubConfig.useApp) {
+                TextButton(onClick = {
+                    context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(GitHubConfig.installUrl)))
+                }) { Text(tr("Доступ к репозиториям", "Repository access")) }
+            }
+            TextButton(onClick = { settings.signOut(); login = "" }, enabled = !building) { Text(tr("Выйти из GitHub", "Sign out of GitHub")) }
         }
         OutlinedTextField(
             value = branch,
             onValueChange = { branch = it; if (it.isNotBlank()) settings.branch = it },
-            enabled = !building, singleLine = true, label = { Text("Ветка") },
+            enabled = !building, singleLine = true, label = { Text(tr("Ветка", "Branch")) },
             modifier = Modifier.fillMaxWidth(),
         )
         mods.forEach { id ->
@@ -108,12 +112,12 @@ fun GitHubService(modId: String?) {
                     if (it.isBlank() || RemoteConfig.parseRepo(it) != null) settings.setRepoFor(id, it)
                 },
                 enabled = !(building && BuildController.modId == id), singleLine = true, isError = bad,
-                label = { Text("Репозиторий для $id") },
-                supportingText = { if (bad) Text("Нужно «владелец/имя» или ссылка на репозиторий") },
+                label = { Text(tr("Репозиторий для $id", "Repository for $id")) },
+                supportingText = { if (bad) Text(tr("Нужно «владелец/имя» или ссылка на репозиторий", "Enter “owner/name” or a repository link")) },
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        if (building) Text("Пока идёт сборка, настройки закрыты", style = MaterialTheme.typography.bodySmall)
+        if (building) Text(tr("Пока идёт сборка, настройки закрыты", "Settings are locked while a build is running"), style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -135,27 +139,26 @@ private fun downloaded(filesDir: File): List<Downloaded> =
 fun IndexService(controls: IndexControls?) {
     val context = LocalContext.current
     var version by remember { mutableIntStateOf(0) }
-
     val list = remember(version, controls?.status == null) { downloaded(context.filesDir) }
     var ask by remember { mutableStateOf<Downloaded?>(null) }
     val total = list.sumOf { it.size } / 1048576.0
 
     Service(
-        "Индекс Minecraft",
-        controls?.status ?: if (list.isEmpty()) "Не скачан" else "Скачано: ${list.size} · %.1f МБ".format(total),
+        tr("Индекс Minecraft", "Minecraft index"),
+        controls?.status ?: if (list.isEmpty()) tr("Не скачан", "Not downloaded") else tr("Скачано: ${list.size} · %.1f МБ", "Downloaded: ${list.size} · %.1f MB").format(total),
     ) {
         list.forEach { item ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("${item.title} · %.1f МБ".format(item.size / 1048576.0), Modifier.weight(1f))
+                Text(tr("${item.title} · %.1f МБ", "${item.title} · %.1f MB").format(item.size / 1048576.0), Modifier.weight(1f))
                 IconButton(onClick = { ask = item }, enabled = controls?.status == null) {
-                    Icon(Icons.Rounded.Delete, "Удалить индекс ${item.title}")
+                    Icon(Icons.Rounded.Delete, tr("Удалить индекс ${item.title}", "Delete index ${item.title}"))
                 }
             }
         }
         if (controls != null) TextButton(onClick = controls.download) {
-            Text("Скачать или обновить для этого проекта")
+            Text(tr("Скачать или обновить для этого проекта", "Download or update for this project"))
         } else Text(
-            "Скачать или обновить можно из проекта: там известна версия игры.",
+            tr("Скачать или обновить можно из проекта: там известна версия игры.", "Download or update from a project, where the game version is known."),
             style = MaterialTheme.typography.bodySmall,
         )
     }
@@ -163,12 +166,12 @@ fun IndexService(controls: IndexControls?) {
     ask?.let { item ->
         AlertDialog(
             onDismissRequest = { ask = null },
-            title = { Text("Удалить индекс?") },
-            text = { Text("${item.title}. Подсказки по классам игры пропадут, пока не скачаете снова.") },
+            title = { Text(tr("Удалить индекс?", "Delete index?")) },
+            text = { Text(tr("${item.title}. Подсказки по классам игры пропадут, пока не скачаете снова.", "${item.title}. Game class suggestions will be gone until you download it again.")) },
             confirmButton = {
-                TextButton(onClick = { item.file.delete(); ask = null; version++; controls?.changed?.invoke() }) { Text("Удалить") }
+                TextButton(onClick = { item.file.delete(); ask = null; version++; controls?.changed?.invoke() }) { Text(tr("Удалить", "Delete")) }
             },
-            dismissButton = { TextButton(onClick = { ask = null }) { Text("Отмена") } },
+            dismissButton = { TextButton(onClick = { ask = null }) { Text(tr("Отмена", "Cancel")) } },
         )
     }
 }
@@ -178,20 +181,19 @@ fun SupportService(onOpen: () -> Unit) {
     val context = LocalContext.current
     val store = remember { SupportStore(context) }
     var until by remember { mutableStateOf(store.activeUntilSec()) }
-
     LifecycleResumeEffect(Unit) {
         until = store.activeUntilSec()
         onPauseOrDispose { }
     }
-    val status = until?.let { "Подписка до " + SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date(it * 1000)) }
-        ?: "Подписка не активна"
+    val status = until?.let { tr("Подписка до ", "Subscribed until ") + SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date(it * 1000)) }
+        ?: tr("Подписка не активна", "No active subscription")
 
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column {
-            Text("Поддержать проект")
+            Text(tr("Поддержать проект", "Support the project"))
             Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

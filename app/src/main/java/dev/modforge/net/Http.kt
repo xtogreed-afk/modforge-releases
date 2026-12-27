@@ -1,5 +1,6 @@
 package dev.modforge.net
 
+import dev.modforge.tr
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -18,7 +19,7 @@ object Http {
             c.setRequestProperty("Accept", "application/zip, application/octet-stream, */*")
             val code = c.responseCode
             if (code !in 200..299) throw IOException("HTTP $code")
-            if (c.contentLengthLong > maxBytes) throw IOException("файл слишком большой")
+            if (c.contentLengthLong > maxBytes) throw IOException(tr("файл слишком большой", "file is too large"))
             val out = java.io.ByteArrayOutputStream()
             c.inputStream.use { input ->
                 val buf = ByteArray(16 * 1024)
@@ -27,7 +28,7 @@ object Http {
                     val n = input.read(buf)
                     if (n < 0) break
                     total += n
-                    if (total > maxBytes) throw IOException("файл слишком большой")
+                    if (total > maxBytes) throw IOException(tr("файл слишком большой", "file is too large"))
                     out.write(buf, 0, n)
                 }
             }

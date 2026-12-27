@@ -1,5 +1,9 @@
 package dev.modforge.ui.project
 
+import dev.modforge.ui.components.tourTarget
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.foundation.layout.heightIn
+import dev.modforge.tr
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import android.widget.Toast
@@ -24,7 +28,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
@@ -133,8 +136,8 @@ fun BuildProgressView(
     onBack: () -> Unit,
     onClose: () -> Unit,
     gameTest: GameTestState? = null,
-
     onOpenSource: ((SourceRef) -> Boolean)? = null,
+    doctor: BuildDoctorActions? = null,
 ) {
     val cs = MaterialTheme.colorScheme
     val phase = ui.phase
@@ -154,18 +157,18 @@ fun BuildProgressView(
     var showExtra by remember { mutableStateOf(false) }
     var copied by remember { mutableStateOf(false) }
     var bigLog by remember { mutableStateOf(false) }
+    var showLog by remember { mutableStateOf(false) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val uri = LocalUriHandler.current
     val ctx = LocalContext.current
     val openSource: ((SourceRef) -> Unit)? = onOpenSource?.let { go ->
         { ref: SourceRef ->
-            if (!go(ref)) Toast.makeText(ctx, "Файла ${ref.path.substringAfterLast('/')} нет в проекте", Toast.LENGTH_SHORT).show()
+            if (!go(ref)) Toast.makeText(ctx, tr("Файла ${ref.path.substringAfterLast('/')} нет в проекте", "File ${ref.path.substringAfterLast('/')} isn't in the project"), Toast.LENGTH_SHORT).show()
         }
     }
 
     LaunchedEffect(running) { while (running) { now = System.currentTimeMillis(); delay(1000) } }
     LaunchedEffect(copied) { if (copied) { delay(1500); copied = false } }
-
     val haptic = LocalHapticFeedback.current
     LaunchedEffect(phase) {
         if (phase == BuildPhase.Failed && !ui.celebrated) {
@@ -173,23 +176,22 @@ fun BuildProgressView(
             ui.celebrated = true
         }
     }
-
     LaunchedEffect(phase) { if (phase == BuildPhase.Failed && errors > 0) tab = 3 }
     val elapsed = (if (ui.endedAt > 0) ui.endedAt else now) - ui.startedAt
     val copy: (String) -> Unit = { onCopy(it); copied = true }
 
     val title = when (phase) {
-        BuildPhase.Running -> "Идёт сборка"
-        BuildPhase.Success -> "Мод собран"
-        BuildPhase.Failed -> "Сборка не удалась"
-        BuildPhase.Cancelled -> "Сборка остановлена"
+        BuildPhase.Running -> tr("Идёт сборка", "Building")
+        BuildPhase.Success -> tr("Мод собран", "Mod built")
+        BuildPhase.Failed -> tr("Сборка не удалась", "Build failed")
+        BuildPhase.Cancelled -> tr("Сборка остановлена", "Build stopped")
         BuildPhase.Form -> ""
     }
     val subtitle = when (phase) {
-        BuildPhase.Running -> ui.currentStep.ifBlank { "Подготовка" }
+        BuildPhase.Running -> ui.currentStep.ifBlank { tr("Подготовка", "Preparing") }
         BuildPhase.Success -> ui.outcome?.jars?.let(ZalithLayout::mainJar)?.let(ZalithLayout::installName) ?: modId
-        BuildPhase.Failed -> ui.outcome?.failure ?: ui.error ?: "Неизвестная ошибка"
-        BuildPhase.Cancelled -> "Остановлено вами, запуск на GitHub отменён"
+        BuildPhase.Failed -> ui.outcome?.failure ?: ui.error ?: tr("Неизвестная ошибка", "Unknown error")
+        BuildPhase.Cancelled -> tr("Остановлено вами, запуск на GitHub отменён", "Stopped by you, GitHub run cancelled")
         BuildPhase.Form -> ""
     }
 
@@ -205,12 +207,21 @@ fun BuildProgressView(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            BuildHero(phase, title, subtitle, counter, celebrate = !ui.celebrated, onCelebrated = {
-                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                ui.celebrated = true
-            })
-            if (phase != BuildPhase.Success) StageList(stages)
-            if (running) WaveProgress(ui.progress)
+            Box(Modifier.tourTarget("build_progress")) {
+                BuildHero(phase, title, subtitle, counter, celebrate = !ui.celebrated, onCelebrated = {
+                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                    ui.celebrated = true
+                })
+            }
+            if (running) {
+                WaveProgress(ui.progress)
+                StageList(stages)
+            }
+
+            if (phase == BuildPhase.Failed && doctor != null) {
+                val text = remember(ui.lines.size) { ui.lines.map { it.text } }
+                BuildDoctorCards(ui.startedAt, text, doctor, openSource)
+            }
 
             if (phase == BuildPhase.Failed) {
                 val found = remember(ui.lines.size) {
@@ -218,24 +229,25 @@ fun BuildProgressView(
                         .sortedBy { if (BuildErrorLinks.find(it.text) != null) 0 else 1 }
                 }
                 if (found.isNotEmpty()) {
-                    Text("Что сломалось", style = MaterialTheme.typography.titleMedium)
+                    Text(tr("Что сломалось", "What broke"), Modifier.tourTarget("build_failed"), style = MaterialTheme.typography.titleMediumEmphasized)
                     found.take(SHOWN_ERRORS).forEach { ProblemCard(it, copy, openSource) }
                     TextButton(onClick = { copy(found.joinToString("\n") { l -> l.text }) }) {
-                        Text(if (found.size > SHOWN_ERRORS) "Копировать все ошибки (${found.size})" else "Копировать ошибки")
+                        Text(if (found.size > SHOWN_ERRORS) tr("Копировать все ошибки (${found.size})", "Copy all errors (${found.size})") else tr("Копировать ошибки", "Copy errors"))
                     }
                 }
             }
 
+            if (failed) StageList(stages)
+
             ui.outcome?.let { o ->
                 if (o.success) {
-
                     val main = ZalithLayout.mainJar(o.jars)
                     val extra = o.jars.filter { it != main }
-                    if (gameTest != null && main != null) GameTestCard(gameTest, main)
+                    if (gameTest != null && main != null) GameTestCard(gameTest, main, showButton = false)
                     saveMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = cs.primary) }
                     if (extra.isNotEmpty()) {
                         TextButton(onClick = { showExtra = !showExtra }) {
-                            Text(if (showExtra) "Скрыть исходники" else "Исходники (${extra.size})")
+                            Text(if (showExtra) tr("Скрыть исходники", "Hide sources") else tr("Исходники (${extra.size})", "Sources (${extra.size})"))
                         }
                     }
                     if (showExtra) extra.forEach { jar -> JarCard(jar) { onSaveAs(jar) } }
@@ -244,28 +256,33 @@ fun BuildProgressView(
                     TextButton(onClick = { runCatching { uri.openUri(o.runUrl) } }) {
                         Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Открыть запуск на GitHub")
+                        Text(tr("Открыть запуск на GitHub", "Open run on GitHub"))
                     }
+                    TextButton(onClick = onBack) { Text(tr("Репозиторий и история", "Repository and history")) }
                 }
             }
 
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val tint = MaterialTheme.colorScheme.primary
-                if (steps.isNotEmpty()) Pill("${steps.count { it.done }}/${steps.size} шагов", tint) { tab = 1 }
-                if (upToDate > 0) Pill("UP-TO-DATE $upToDate", tint) { tab = 2 }
-                if (cached > 0) Pill("из кэша $cached", tint) { tab = 2 }
-                if (warnings > 0) Pill("⚠ $warnings", tint) { tab = 3 }
-                if (errors > 0) Pill("✕ $errors", MaterialTheme.colorScheme.error) { tab = 3 }
+                if (steps.isNotEmpty()) Pill(tr("${steps.count { it.done }}/${steps.size} шагов", "${steps.count { it.done }}/${steps.size} steps"), tint) { showLog = true; tab = 1 }
+                if (upToDate > 0) Pill("UP-TO-DATE $upToDate", tint) { showLog = true; tab = 2 }
+                if (cached > 0) Pill(tr("из кэша $cached", "$cached from cache"), tint) { showLog = true; tab = 2 }
+                if (warnings > 0) Pill("⚠ $warnings", tint) { showLog = true; tab = 3 }
+                if (errors > 0) Pill("✕ $errors", MaterialTheme.colorScheme.error) { showLog = true; tab = 3 }
             }
 
+            TextButton(onClick = { showLog = !showLog }) {
+                Text(if (showLog) tr("Скрыть журнал", "Hide log") else tr("Показать журнал", "Show log"))
+            }
+            if (showLog) {
             TextButton(onClick = { bigLog = !bigLog }, modifier = Modifier.align(Alignment.End)) {
-                Text(if (bigLog) "Уменьшить журнал" else "Увеличить журнал")
+                Text(if (bigLog) tr("Уменьшить журнал", "Shrink log") else tr("Увеличить журнал", "Enlarge log"))
             }
             PrimaryTabRow(selectedTabIndex = tab) {
-                Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Журнал") })
-                Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(if (steps.isEmpty()) "Шаги" else "Шаги ${steps.size}") })
-                Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text(if (tasks.isEmpty()) "Задачи" else "Задачи ${tasks.size}") })
-                Tab(selected = tab == 3, onClick = { tab = 3 }, text = { Text(if (warnings + errors == 0) "Проблемы" else "Проблемы ${warnings + errors}") })
+                Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(tr("Журнал", "Log")) })
+                Tab(selected = tab == 1, onClick = { showLog = true; tab = 1 }, text = { Text(if (steps.isEmpty()) tr("Шаги", "Steps") else tr("Шаги ${steps.size}", "Steps ${steps.size}")) })
+                Tab(selected = tab == 2, onClick = { showLog = true; tab = 2 }, text = { Text(if (tasks.isEmpty()) tr("Задачи", "Tasks") else tr("Задачи ${tasks.size}", "Tasks ${tasks.size}")) })
+                Tab(selected = tab == 3, onClick = { showLog = true; tab = 3 }, text = { Text(if (warnings + errors == 0) tr("Проблемы", "Problems") else tr("Проблемы ${warnings + errors}", "Problems ${warnings + errors}")) })
             }
 
             Box(Modifier.fillMaxWidth().height(if (bigLog) LOG_HEIGHT * 1.6f else LOG_HEIGHT)) {
@@ -278,35 +295,51 @@ fun BuildProgressView(
                     }
                 }
             }
+            }
+        }
+
+        if (!running && mainJar != null) {
+            if (gameTest != null) Button(
+                shapes = ButtonDefaults.shapes(), onClick = { gameTest.start(mainJar) }, enabled = !gameTest.busy,
+                modifier = Modifier.fillMaxWidth().heightIn(min = ButtonDefaults.MediumContainerHeight),
+            ) {
+                Icon(Icons.Rounded.PlayArrow, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(tr("Тест в игре", "Test in game"))
+            }
+            Row(Modifier.fillMaxWidth().tourTarget("build_done"), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { onShare(mainJar) }, modifier = Modifier.weight(1f)) {
+                    Text(tr("Поделиться", "Share"))
+                }
+                BuildSplitButton(
+                    main = SplitAction(tr("Опубликовать", "Publish"), Icons.Rounded.Publish) { onPublish(mainJar) },
+                    more = listOf(
+                        SplitAction(tr("Сохранить jar (${formatSize(mainJar.length())})", "Save jar (${formatSize(mainJar.length())})"), Icons.Rounded.Download) { onSaveAs(mainJar) },
+                        SplitAction(tr("Собрать заново", "Rebuild"), Icons.Rounded.Refresh) { onBack() },
+                    ),
+                )
+            }
         }
 
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             IconButton(onClick = { copy(ui.asText()) }, enabled = ui.lines.isNotEmpty()) {
-                Icon(Icons.Rounded.ContentCopy, "Копировать журнал")
+                Icon(Icons.Rounded.ContentCopy, tr("Копировать журнал", "Copy log"))
             }
-            AnimatedVisibility(copied) { Text("Скопировано", style = MaterialTheme.typography.labelMedium, color = cs.primary) }
+            AnimatedVisibility(copied) { Text(tr("Скопировано", "Copied"), style = MaterialTheme.typography.labelMedium, color = cs.primary) }
             Spacer(Modifier.weight(1f))
             if (running) {
-                TextButton(onClick = onClose) { Text("Свернуть") }
+                TextButton(onClick = onClose) { Text(tr("Свернуть", "Collapse")) }
                 Button(
+                    shapes = ButtonDefaults.shapes(),
                     onClick = { confirmStop = true },
                     colors = ButtonDefaults.buttonColors(containerColor = cs.error, contentColor = cs.onError),
                 ) {
                     Icon(Icons.Rounded.Stop, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Остановить")
+                    Text(tr("Остановить", "Stop"))
                 }
-            } else if (mainJar != null) {
-                BuildSplitButton(
-                    main = SplitAction("Опубликовать", Icons.Rounded.Publish) { onPublish(mainJar) },
-                    more = listOf(
-                        SplitAction("Отправить jar", Icons.Rounded.Share) { onShare(mainJar) },
-                        SplitAction("Сохранить jar (${formatSize(mainJar.length())})", Icons.Rounded.Download) { onSaveAs(mainJar) },
-                        SplitAction("Собрать заново", Icons.Rounded.Refresh) { onBack() },
-                    ),
-                )
-            } else {
-                FilledTonalButton(onClick = onBack) { Text("Повторить") }
+            } else if (mainJar == null) {
+                FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onBack) { Text(tr("Повторить", "Retry")) }
             }
         }
     }
@@ -314,10 +347,10 @@ fun BuildProgressView(
     if (confirmStop) {
         AlertDialog(
             onDismissRequest = { confirmStop = false },
-            title = { Text("Остановить сборку?") },
-            text = { Text("Запуск на GitHub тоже будет отменён.") },
-            confirmButton = { TextButton(onClick = { confirmStop = false; onStop() }) { Text("Остановить") } },
-            dismissButton = { TextButton(onClick = { confirmStop = false }) { Text("Продолжить") } },
+            title = { Text(tr("Остановить сборку?", "Stop the build?")) },
+            text = { Text(tr("Запуск на GitHub тоже будет отменён.", "The GitHub run will be cancelled too.")) },
+            confirmButton = { TextButton(onClick = { confirmStop = false; onStop() }) { Text(tr("Остановить", "Stop")) } },
+            dismissButton = { TextButton(onClick = { confirmStop = false }) { Text(tr("Продолжить", "Continue")) } },
         )
     }
 }
@@ -331,16 +364,16 @@ private fun Pill(text: String, tint: Color, onClick: () -> Unit) {
 
 @Composable
 private fun JarCard(jar: File, onSave: () -> Unit) {
-    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+    Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
                 Text(jar.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(formatSize(jar.length()), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            FilledTonalButton(onClick = onSave) {
+            FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onSave) {
                 Icon(Icons.Rounded.Download, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Сохранить как…")
+                Text(tr("Сохранить как…", "Save as…"))
             }
         }
     }
@@ -370,16 +403,16 @@ private fun LogTab(
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         OutlinedTextField(
             value = filter, onValueChange = onFilter, singleLine = true, shape = CircleShape,
-            placeholder = { Text("Фильтр журнала") },
+            placeholder = { Text(tr("Фильтр журнала", "Filter log")) },
             leadingIcon = { Icon(Icons.Rounded.Search, null) },
-            trailingIcon = { if (filter.isNotEmpty()) IconButton(onClick = { onFilter("") }) { Icon(Icons.Rounded.Close, "Очистить") } },
+            trailingIcon = { if (filter.isNotEmpty()) IconButton(onClick = { onFilter("") }) { Icon(Icons.Rounded.Close, tr("Очистить", "Clear")) } },
             modifier = Modifier.fillMaxWidth(),
         )
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = level == null, onClick = { onLevel(null) }, label = { Text("Все") })
-            FilterChip(selected = level == Level.STEP, onClick = { onLevel(Level.STEP) }, label = { Text("Этапы") })
-            FilterChip(selected = level == Level.WARN, onClick = { onLevel(Level.WARN) }, label = { Text("Предупреждения") })
-            FilterChip(selected = level == Level.ERROR, onClick = { onLevel(Level.ERROR) }, label = { Text("Ошибки") })
+            FilterChip(selected = level == null, onClick = { onLevel(null) }, label = { Text(tr("Все", "All")) })
+            FilterChip(selected = level == Level.STEP, onClick = { onLevel(Level.STEP) }, label = { Text(tr("Этапы", "Stages")) })
+            FilterChip(selected = level == Level.WARN, onClick = { onLevel(Level.WARN) }, label = { Text(tr("Предупреждения", "Warnings")) })
+            FilterChip(selected = level == Level.ERROR, onClick = { onLevel(Level.ERROR) }, label = { Text(tr("Ошибки", "Errors")) })
         }
         LogList(visible, live = running && filter.isBlank() && level == null, onCopy = onCopy, onOpenSource = onOpenSource, modifier = Modifier.weight(1f).fillMaxWidth())
     }
@@ -395,9 +428,9 @@ private fun LogList(lines: List<LogLine>, live: Boolean, onCopy: (String) -> Uni
     LaunchedEffect(state) { snapshotFlow { state.canScrollForward }.collect { if (!it) follow = true } }
     LaunchedEffect(lines.size) { if (live && follow && lines.isNotEmpty()) state.scrollToItem(lines.lastIndex) }
 
-    Box(modifier.clip(RoundedCornerShape(16.dp)).background(cs.surfaceContainerHigh)) {
+    Box(modifier.clip(MaterialTheme.shapes.medium).background(cs.surfaceContainerHigh)) {
         if (lines.isEmpty()) {
-            EmptyState("Пока пусто")
+            EmptyState(tr("Пока пусто", "Nothing here yet"))
         } else {
             LazyColumn(state = state, contentPadding = PaddingValues(8.dp)) {
                 items(lines.size) { i ->
@@ -416,7 +449,7 @@ private fun LogList(lines: List<LogLine>, live: Boolean, onCopy: (String) -> Uni
                         fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 15.sp,
                         fontWeight = if (l.level == Level.STEP) FontWeight.Bold else FontWeight.Normal,
                         modifier = Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(MaterialTheme.shapes.extraSmall)
                             .background(if (tinted) c.copy(alpha = 0.10f) else Color.Transparent)
                             .combinedClickable(onClick = { if (ref != null) onOpenSource?.invoke(ref) }, onLongClick = { onCopy(l.text) })
                             .padding(horizontal = 4.dp, vertical = 1.dp),
@@ -428,7 +461,7 @@ private fun LogList(lines: List<LogLine>, live: Boolean, onCopy: (String) -> Uni
             SmallFloatingActionButton(onClick = {
                 follow = true
                 scope.launch { if (lines.isNotEmpty()) state.scrollToItem(lines.lastIndex) }
-            }) { Icon(Icons.Rounded.KeyboardArrowDown, "Вниз") }
+            }) { Icon(Icons.Rounded.KeyboardArrowDown, tr("Вниз", "Scroll down")) }
         }
     }
 }
@@ -436,7 +469,7 @@ private fun LogList(lines: List<LogLine>, live: Boolean, onCopy: (String) -> Uni
 @Composable
 private fun StepsTab(steps: List<StepState>) {
     if (steps.isEmpty()) {
-        EmptyState("Шаги появятся после запуска")
+        EmptyState(tr("Шаги появятся после запуска", "Steps will appear after the run starts"))
         return
     }
     val state = rememberLazyListState()
@@ -453,7 +486,7 @@ private fun StepRow(s: StepState) {
     val skipped = s.done && s.conclusion == "skipped"
     Row(
         Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(MaterialTheme.shapes.small)
             .background(if (s.running) cs.primaryContainer.copy(alpha = 0.45f) else Color.Transparent)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -470,9 +503,8 @@ private fun StepRow(s: StepState) {
         }
         Text(
             s.name,
-            style = MaterialTheme.typography.bodyMedium,
+            style = if (s.running) MaterialTheme.typography.bodyMediumEmphasized else MaterialTheme.typography.bodyMedium,
             color = when { s.failed -> cs.error; skipped || !(s.done || s.running) -> cs.onSurfaceVariant; else -> cs.onSurface },
-            fontWeight = if (s.running) FontWeight.Bold else FontWeight.Normal,
         )
     }
 }
@@ -483,7 +515,7 @@ private fun ProblemsTab(lines: List<LogLine>, onCopy: (String) -> Unit, onOpenSo
         lines.filter { it.level == Level.WARN || it.level == Level.ERROR }.distinctBy { it.text }
     }
     if (items.isEmpty()) {
-        EmptyState("Проблем нет")
+        EmptyState(tr("Проблем нет", "No problems"))
     } else {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
             items(items.size) { i -> ProblemCard(items[i], onCopy, onOpenSource) }
@@ -500,7 +532,7 @@ private fun ProblemCard(l: LogLine, onCopy: (String) -> Unit, onOpenSource: ((So
     val m = SRC.find(l.text)
     val head = m?.let { "${it.groupValues[1]}:${it.groupValues[2]}" }
     val body = (m?.groupValues?.get(3)?.ifBlank { null } ?: l.text).removePrefix("warning: ").removePrefix("error: ")
-    Surface(shape = RoundedCornerShape(14.dp), color = tint.copy(alpha = 0.10f)) {
+    Surface(shape = MaterialTheme.shapes.medium, color = tint.copy(alpha = 0.10f)) {
         Row(
             Modifier.fillMaxWidth().combinedClickable(onClick = { if (ref != null) onOpenSource?.invoke(ref) }, onLongClick = { onCopy(l.text) }).padding(12.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -513,7 +545,7 @@ private fun ProblemCard(l: LogLine, onCopy: (String) -> Unit, onOpenSource: ((So
                 )
                 Text(body, style = MaterialTheme.typography.bodySmall)
                 if (ref != null) TextButton(onClick = { onOpenSource?.invoke(ref) }, contentPadding = PaddingValues(0.dp)) {
-                    Text("Открыть строку ${ref.line}")
+                    Text(tr("Открыть строку ${ref.line}", "Open line ${ref.line}"))
                 }
             }
         }
@@ -528,7 +560,7 @@ private fun parseTasks(lines: List<LogLine>): List<TaskRow> =
 @Composable
 private fun TasksTab(tasks: List<TaskRow>) {
     if (tasks.isEmpty()) {
-        EmptyState("Задачи Gradle появятся после завершения сборки")
+        EmptyState(tr("Задачи Gradle появятся после завершения сборки", "Gradle tasks will appear after the build finishes"))
         return
     }
     val cs = MaterialTheme.colorScheme
@@ -537,7 +569,7 @@ private fun TasksTab(tasks: List<TaskRow>) {
     val executed = tasks.count { it.status == null }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            "UP-TO-DATE: $upToDate · из кэша: $cached · выполнено: $executed · всего: ${tasks.size}",
+            tr("UP-TO-DATE: $upToDate · из кэша: $cached · выполнено: $executed · всего: ${tasks.size}", "UP-TO-DATE: $upToDate · from cache: $cached · executed: $executed · total: ${tasks.size}"),
             style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant,
         )
         LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -547,7 +579,7 @@ private fun TasksTab(tasks: List<TaskRow>) {
                     "UP-TO-DATE" -> "UP-TO-DATE" to cs.primary
                     "FROM-CACHE" -> "FROM-CACHE" to cs.tertiary
                     "FAILED" -> "FAILED" to cs.error
-                    null -> "выполнено" to cs.onSurface
+                    null -> tr("выполнено", "executed") to cs.onSurface
                     else -> t.status.orEmpty() to cs.outline
                 }
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

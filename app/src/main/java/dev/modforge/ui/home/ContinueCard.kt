@@ -1,5 +1,7 @@
 package dev.modforge.ui.home
 
+import androidx.compose.material3.ButtonDefaults
+import dev.modforge.tr
 import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,7 +32,6 @@ import dev.modforge.data.ProjectMeta
 import dev.modforge.ui.components.BadgeSource
 import dev.modforge.ui.components.sharedBadge
 import dev.modforge.ui.components.WaveProgress
-import dev.modforge.ui.components.cardBorder
 import dev.modforge.ui.theme.Spacing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -56,14 +57,14 @@ fun ContinueCard(p: ProjectMeta, onOpen: () -> Unit, onBuild: () -> Unit) {
     val phase = if (BuildController.modId == id) ui.phase else BuildPhase.Form
     val builtAt = status?.builtAt
     val build = when (phase) {
-        BuildPhase.Running -> "Идёт сборка: " + ui.currentStep.ifBlank { "подготовка" }
-        BuildPhase.Failed -> "Последняя сборка упала"
-        BuildPhase.Cancelled -> "Сборку остановили"
-        BuildPhase.Success -> "Сборка готова"
+        BuildPhase.Running -> tr("Идёт сборка: ", "Building: ") + ui.currentStep.ifBlank { tr("подготовка", "preparing") }
+        BuildPhase.Failed -> tr("Последняя сборка упала", "Last build failed")
+        BuildPhase.Cancelled -> tr("Сборку остановили", "Build stopped")
+        BuildPhase.Success -> tr("Сборка готова", "Build ready")
         BuildPhase.Form -> when {
-            status == null -> "Проверяю сборки…"
-            builtAt == null -> "Готового jar на телефоне пока нет"
-            else -> "Собран " + DateUtils.getRelativeTimeSpanString(
+            status == null -> tr("Проверяю сборки…", "Checking builds…")
+            builtAt == null -> tr("Готового jar на телефоне пока нет", "No built jar on this phone yet")
+            else -> tr("Собран ", "Built ") + DateUtils.getRelativeTimeSpanString(
                 builtAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS,
             )
         }
@@ -72,16 +73,16 @@ fun ContinueCard(p: ProjectMeta, onOpen: () -> Unit, onBuild: () -> Unit) {
 
     Surface(
         shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = cardBorder(), modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
-            Text("Продолжить", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Text(tr("Продолжить", "Continue"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ModBadge(p, size = 72.dp, modifier = if (BadgeSource.fromContinue) Modifier.sharedBadge(id) else Modifier)
                 Spacer(Modifier.width(Spacing.l))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        p.config.modName, style = MaterialTheme.typography.headlineSmall,
+                        p.config.modName, style = MaterialTheme.typography.headlineSmallEmphasized,
                         maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
                     Text(
@@ -91,14 +92,14 @@ fun ContinueCard(p: ProjectMeta, onOpen: () -> Unit, onBuild: () -> Unit) {
                 }
             }
             Text(
-                if (changed > 0) "$build · изменений с отправки: $changed" else build,
+                if (changed > 0) tr("$build · изменений с отправки: $changed", "$build · changes since push: $changed") else build,
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (phase == BuildPhase.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (phase == BuildPhase.Running) WaveProgress(ui.progress)
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                Button(onClick = onOpen, modifier = Modifier.weight(1f)) { Text("Открыть") }
-                FilledTonalButton(onClick = onBuild, modifier = Modifier.weight(1f)) { Text("Сборка") }
+                Button(shapes = ButtonDefaults.shapes(), onClick = onOpen, modifier = Modifier.weight(1f)) { Text(tr("Открыть", "Open")) }
+                FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onBuild, modifier = Modifier.weight(1f)) { Text(tr("Собрать", "Build")) }
             }
         }
     }

@@ -1,5 +1,6 @@
 package dev.modforge.editor
 
+import dev.modforge.tr
 import java.io.File
 import java.util.regex.PatternSyntaxException
 
@@ -35,7 +36,7 @@ private class Deadline(private val s: CharSequence, private val until: Long) : C
 
 object Searcher {
     const val MAX_MATCHES = 5000
-    private const val TIMEOUT_MSG = "Слишком сложное выражение — поиск прерван"
+    private val TIMEOUT_MSG = tr("Слишком сложное выражение — поиск прерван", "Expression too complex, search stopped")
 
     private fun limited(text: String, budgetMs: Long): CharSequence =
         Deadline(text, System.nanoTime() + budgetMs * 1_000_000L)
@@ -50,9 +51,9 @@ object Searcher {
         return try {
             Compiled(Regex(p, opts), null)
         } catch (e: PatternSyntaxException) {
-            Compiled(null, e.description ?: "Некорректное выражение")
+            Compiled(null, e.description ?: tr("Некорректное выражение", "Invalid expression"))
         } catch (e: IllegalArgumentException) {
-            Compiled(null, "Некорректное выражение")
+            Compiled(null, tr("Некорректное выражение", "Invalid expression"))
         }
     }
 
@@ -88,7 +89,7 @@ object Searcher {
                 i += 2
             } else if (c == '$' && i + 1 < repl.length && repl[i + 1] in '0'..'9') {
                 val g = repl[i + 1] - '0'
-                if (g >= m.groupValues.size) throw IllegalArgumentException("В выражении нет группы \$$g")
+                if (g >= m.groupValues.size) throw IllegalArgumentException(tr("В выражении нет группы \$$g", "The expression has no group \$$g"))
                 sb.append(m.groupValues[g])
                 i += 2
             } else {
@@ -108,7 +109,7 @@ object Searcher {
             if (c == '\\') { i += 2; continue }
             if (c == '$' && repl[i + 1] in '0'..'9') {
                 val g = repl[i + 1] - '0'
-                if (g > groups) return "В выражении нет группы \$$g"
+                if (g > groups) return tr("В выражении нет группы \$$g", "The expression has no group \$$g")
                 i += 2
                 continue
             }
@@ -136,7 +137,7 @@ object Searcher {
         } catch (e: SearchTimeout) {
             return Replaced(text, 0, TIMEOUT_MSG)
         } catch (e: IllegalArgumentException) {
-            return Replaced(text, 0, e.message ?: "Не удалось выполнить замену")
+            return Replaced(text, 0, e.message ?: tr("Не удалось выполнить замену", "Replace failed"))
         }
     }
 
@@ -173,9 +174,7 @@ class ProjectResult(
 )
 
 class ReplaceReport(
-
     val originals: Map<String, String>,
-
     val written: Map<String, String>,
     val count: Int,
     val failed: List<String>,
@@ -285,7 +284,7 @@ object ProjectSearch {
                 if (r.error != null) { failed += "${sf.rel}: ${r.error}"; continue }
                 if (r.count == 0) continue
                 val out = if (crlf) r.text.replace("\n", "\r\n") else r.text
-                sf.file.writeText(out, Charsets.UTF_8)
+                sf.file.writeTextSafe(out)
                 originals[sf.rel] = raw
                 written[sf.rel] = out
                 count += r.count
@@ -306,7 +305,7 @@ object ProjectSearch {
                     skipped += rel
                     continue
                 }
-                f.writeText(original, Charsets.UTF_8)
+                f.writeTextSafe(original)
                 done += rel
             } catch (e: Exception) {
                 skipped += rel

@@ -35,7 +35,6 @@ data class ModContent(
 
             fun named(type: String): List<String> {
                 val prefix = "$type.$modId."
-
                 return names.keys.filter { it.startsWith(prefix) }.map { it.removePrefix(prefix) }.filter { '.' !in it }
             }
 
@@ -51,7 +50,6 @@ data class ModContent(
 
             val blockIds = (named("block") + registeredBlocks + files("$assets/blockstates", "json")).distinct().sorted()
             val blockSet = blockIds.toSet()
-
             val itemIds = (named("item") + registeredItems + files("$assets/models/item", "json").filter { it !in blockSet })
                 .distinct().sorted()
 

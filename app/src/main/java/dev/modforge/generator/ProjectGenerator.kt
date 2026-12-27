@@ -1,5 +1,8 @@
 package dev.modforge.generator
 
+import dev.modforge.assetText
+import dev.modforge.tr
+import dev.modforge.editor.writeTextSafe
 import android.content.res.AssetManager
 import dev.modforge.data.Entry
 import dev.modforge.data.LoaderDef
@@ -25,7 +28,7 @@ class ProjectGenerator(
             "package" to cfg.packageName,
             "package_path" to cfg.packageName.replace('.', '/'),
             "author" to cfg.author.trim(),
-            "description" to cfg.description.trim().ifBlank { "Мод ${cfg.modName.trim()}" },
+            "description" to cfg.description.trim().ifBlank { tr("Мод ${cfg.modName.trim()}", "${cfg.modName.trim()} mod") },
             "license" to cfg.license.trim(),
             "class_name" to Naming.className(cfg.modName, cfg.modId),
             "loader_id" to loader.id,
@@ -49,7 +52,6 @@ class ProjectGenerator(
                 newLoom -> "net.fabricmc.fabric-loom-remap"
                 else -> "fabric-loom"
             },
-
             "fabric_dep" to if (yearBased) "implementation" else "modImplementation",
             "mappings_gradle" to if (yearBased) "" else mappings,
             "neo_meta" to if (Mc.compare(entry.mc, "1.20.5") >= 0) "neoforge.mods.toml" else "mods.toml",
@@ -59,7 +61,7 @@ class ProjectGenerator(
 
     private fun files(loaderId: String): List<TemplateFile> {
         val own = manifest.loaders[loaderId]
-            ?: error("В manifest.json нет шаблонов для загрузчика «$loaderId»")
+            ?: error(tr("В manifest.json нет шаблонов для загрузчика «$loaderId»", "manifest.json has no templates for loader “$loaderId”"))
         return manifest.common + own
     }
 
@@ -77,6 +79,7 @@ class ProjectGenerator(
 
     fun readTemplate(from: String): String =
         assets.open("templates/$from").bufferedReader(Charsets.UTF_8).use { it.readText() }
+            .let { if (from.endsWith("lang_ru_ru.json.tpl")) it else assetText(it) }
 
     suspend fun generate(
         cfg: ProjectConfig,
@@ -97,13 +100,13 @@ class ProjectGenerator(
         plan.forEachIndexed { i, p ->
             onProgress(i / plan.size.toFloat(), p.to)
             val target = File(outDir, p.to)
-            check(target.canonicalPath.startsWith(root)) { "Недопустимый путь: ${p.to}" }
+            check(target.canonicalPath.startsWith(root)) { tr("Недопустимый путь: ${p.to}", "Invalid path: ${p.to}") }
             target.parentFile?.mkdirs()
-            target.writeText(TemplateEngine.render(readTemplate(p.from), vars), Charsets.UTF_8)
+            target.writeTextSafe(TemplateEngine.render(readTemplate(p.from), vars))
             written += p.to
             delay(28)
         }
-        onProgress(1f, "Готово")
+        onProgress(1f, tr("Готово", "Done"))
         return written
     }
 
@@ -122,7 +125,7 @@ class ProjectGenerator(
             } catch (e: MissingVariableException) {
                 errors += "${loader.id}/${entry.mc}: ${f.from} → ${e.message}"
             } catch (e: java.io.IOException) {
-                errors += "${loader.id}/${entry.mc}: нет файла templates/${f.from}"
+                errors += tr("${loader.id}/${entry.mc}: нет файла templates/${f.from}", "${loader.id}/${entry.mc}: file templates/${f.from} is missing")
             }
         }
         return errors

@@ -25,18 +25,13 @@ data class JsonEdit(
 
 @Serializable
 data class LoaderRules(
-
     val sources: List<String>,
-
     val required: List<String> = emptyList(),
-
     val drop: List<String> = emptyList(),
     val pathRules: List<SubRule> = emptyList(),
     val textRules: List<SubRule> = emptyList(),
     val regexEdits: List<RegexEdit> = emptyList(),
-
     val props: Map<String, String> = emptyMap(),
     val json: List<JsonEdit> = emptyList(),
-
     val leftover: List<String> = emptyList(),
 )

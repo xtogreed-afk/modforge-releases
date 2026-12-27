@@ -1,5 +1,7 @@
 package dev.modforge.ui.boot
 
+import androidx.compose.material3.ButtonDefaults
+import dev.modforge.tr
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -47,12 +49,12 @@ fun BootScreen(state: BootState, onRetry: () -> Unit) {
             Spacer(Modifier.height(20.dp))
             Text(
                 "ModForge",
-                style = MaterialTheme.typography.displayMedium,
+                style = MaterialTheme.typography.displayMediumEmphasized,
                 fontWeight = FontWeight.Black,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                "Мастерская модов для Minecraft",
+                tr("Мастерская модов для Minecraft", "A Minecraft mod workshop"),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -83,7 +85,7 @@ fun BootScreen(state: BootState, onRetry: () -> Unit) {
                     color = MaterialTheme.colorScheme.error,
                 )
                 Spacer(Modifier.height(16.dp))
-                Button(onClick = onRetry) { Text("Повторить") }
+                Button(shapes = ButtonDefaults.shapes(), onClick = onRetry) { Text(tr("Повторить", "Retry")) }
             }
         }
     }

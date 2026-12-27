@@ -1,13 +1,14 @@
 package dev.modforge.editor
 
+import dev.modforge.tr
 import java.io.ByteArrayOutputStream
 import java.util.zip.CRC32
 import java.util.zip.Deflater
 
 class PixelImage(val width: Int, val height: Int, val px: IntArray = IntArray(width * height)) {
     init {
-        require(width in 1..MAX_SIDE && height in 1..MAX_SIDE) { "Размер от 1 до $MAX_SIDE" }
-        require(px.size == width * height) { "Размер массива не совпадает с размером картинки" }
+        require(width in 1..MAX_SIDE && height in 1..MAX_SIDE) { tr("Размер от 1 до $MAX_SIDE", "Size must be 1 to $MAX_SIDE") }
+        require(px.size == width * height) { tr("Размер массива не совпадает с размером картинки", "Array size doesn't match the image size") }
     }
 
     fun copy() = PixelImage(width, height, px.copyOf())
@@ -26,17 +27,16 @@ class PixelImage(val width: Int, val height: Int, val px: IntArray = IntArray(wi
 }
 
 enum class PixelTool(val label: String) {
-    PENCIL("Кисть"),
-    ERASER("Ластик"),
-    FILL("Заливка"),
-    PICKER("Пипетка"),
-    LINE("Линия"),
-    FRAME("Рамка"),
-    BOX("Квадрат"),
+    PENCIL(tr("Кисть", "Brush")),
+    ERASER(tr("Ластик", "Eraser")),
+    FILL(tr("Заливка", "Fill")),
+    PICKER(tr("Пипетка", "Picker")),
+    LINE(tr("Линия", "Line")),
+    FRAME(tr("Рамка", "Frame")),
+    BOX(tr("Квадрат", "Square")),
 }
 
 object PixelOps {
-
     fun stamp(img: PixelImage, x: Int, y: Int, color: Int, size: Int, mirrorX: Boolean, mirrorY: Boolean) {
         val from = -((size - 1) / 2)
         val to = size / 2
@@ -84,7 +84,6 @@ object PixelOps {
         val target = img[x, y]
         if (target == color) return 0
         val w = img.width
-
         val stack = IntArray(img.width * img.height)
         var sp = 0
         val start = y * w + x
@@ -118,7 +117,6 @@ object PixelOps {
     fun rotateCw(img: PixelImage): PixelImage {
         val o = PixelImage(img.height, img.width)
         for (y in 0 until img.height) for (x in 0 until img.width) {
-
             o.px[x * o.width + (img.height - 1 - y)] = img[x, y]
         }
         return o

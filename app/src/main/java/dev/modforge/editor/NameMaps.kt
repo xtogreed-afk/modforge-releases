@@ -37,7 +37,6 @@ class ProguardMap private constructor(
             for (raw in text.lineSequence()) {
                 if (raw.isEmpty() || raw[0] == '#') continue
                 if (raw[0] != ' ') {
-
                     val arrow = raw.indexOf(" -> ")
                     if (arrow < 0 || !raw.endsWith(":")) { owner = null; continue }
                     val mapped = raw.substring(0, arrow).replace('.', '/')
@@ -93,13 +92,11 @@ class TinyMap private constructor(
                 if (line.isEmpty()) continue
                 val t = line.split('\t')
                 if (line[0] == 'c') {
-
                     val named = t.getOrNull(3)?.ifEmpty { null } ?: t.getOrNull(2)?.ifEmpty { null } ?: t[1]
                     classes[t[1]] = named
                     owner = t[1]
                 } else if (line[0] == '\t' && t.size >= 5 && t[1].isNotEmpty() && t[1][0] != '\t') {
                     val o = owner ?: continue
-
                     val kind = t[1]
                     val desc = t[2]
                     val obf = t[3]

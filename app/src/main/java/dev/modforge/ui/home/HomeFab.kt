@@ -1,5 +1,7 @@
 package dev.modforge.ui.home
 
+import dev.modforge.ui.components.tourTarget
+import dev.modforge.tr
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.activity.compose.BackHandler
@@ -27,7 +29,7 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun HomeFab(onNew: () -> Unit, onImport: () -> Unit, onTemplates: () -> Unit, modifier: Modifier = Modifier) {
+fun HomeFab(onNew: () -> Unit, onImport: () -> Unit, onTemplates: () -> Unit, modifier: Modifier = Modifier, buttonModifier: Modifier = Modifier) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     BackHandler(expanded) { expanded = false }
     val haptic = LocalHapticFeedback.current
@@ -35,7 +37,7 @@ fun HomeFab(onNew: () -> Unit, onImport: () -> Unit, onTemplates: () -> Unit, mo
         expanded = expanded,
         modifier = modifier,
         button = {
-            ToggleFloatingActionButton(checked = expanded, onCheckedChange = {
+            ToggleFloatingActionButton(checked = expanded, modifier = buttonModifier, onCheckedChange = {
                 haptic.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
                 expanded = it
             }) {
@@ -44,7 +46,7 @@ fun HomeFab(onNew: () -> Unit, onImport: () -> Unit, onTemplates: () -> Unit, mo
                 }
                 Icon(
                     painter = rememberVectorPainter(icon),
-                    contentDescription = if (expanded) "Закрыть меню" else "Добавить",
+                    contentDescription = if (expanded) tr("Закрыть меню", "Close menu") else tr("Добавить", "Add"),
                     modifier = Modifier.animateIcon({ checkedProgress }),
                 )
             }
@@ -52,18 +54,19 @@ fun HomeFab(onNew: () -> Unit, onImport: () -> Unit, onTemplates: () -> Unit, mo
     ) {
         FloatingActionButtonMenuItem(
             onClick = { expanded = false; onNew() },
+            modifier = Modifier.tourTarget("new_project"),
             icon = { Icon(Icons.Rounded.Add, null) },
-            text = { Text("Новый проект") },
+            text = { Text(tr("Новый проект", "New project")) },
         )
         FloatingActionButtonMenuItem(
             onClick = { expanded = false; onImport() },
             icon = { Icon(Icons.Rounded.Download, null) },
-            text = { Text("Импорт из .zip") },
+            text = { Text(tr("Импорт из .zip", "Import from .zip")) },
         )
         FloatingActionButtonMenuItem(
             onClick = { expanded = false; onTemplates() },
             icon = { Icon(Icons.Rounded.Star, null) },
-            text = { Text("Из шаблона") },
+            text = { Text(tr("Из шаблона", "From template")) },
         )
     }
 }

@@ -1,5 +1,6 @@
 package dev.modforge.build
 
+import dev.modforge.tr
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -28,7 +29,9 @@ object ReleasePublisher {
         val settings = BuildSettings(context)
         if (!settings.signedIn || !settings.login.equals(OWNER, ignoreCase = true)) return null
         val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: return null
-        return version.takeIf { prefs(context).getString("done", null) != it }
+        val prefs = prefs(context)
+        val unpushed = prefs.getString("pushed", null) != version && File(context.noBackupFilesDir, "owner_fcm.json").exists()
+        return version.takeIf { prefs.getString("done", null) != it || unpushed }
     }
 
     fun start(context: Context) {
@@ -41,9 +44,10 @@ object ReleasePublisher {
         val settings = BuildSettings(context)
         val prefs = prefs(context)
         fun say(text: String) = Handler(context.mainLooper).post { Toast.makeText(context, text, Toast.LENGTH_LONG).show() }
+        if (prefs.getString("done", null) == version) return push(context, version)
         try {
             val api = GitHubApi(settings.token)
-            fun check(r: GitHubApi.Response) = r.also { if (!it.ok) throw BuildException("GitHub ответил ${it.code}") }
+            fun check(r: GitHubApi.Response) = r.also { if (!it.ok) throw BuildException(tr("GitHub ответил ${it.code}", "GitHub returned ${it.code}")) }
             val repo = api.request("GET", "/repos/$REPO")
             if (repo.code == 404) {
                 check(api.request("POST", "/user/repos", buildJsonObject {
@@ -55,7 +59,7 @@ object ReleasePublisher {
             if (existing.code == 404) {
                 val draft = check(api.request("POST", "/repos/$REPO/releases", buildJsonObject {
                     put("tag_name", "v$version"); put("name", "ModForge $version")
-                    put("body", "Обновление ModForge $version"); put("draft", true)
+                    put("body", tr("Обновление ModForge $version", "ModForge update $version")); put("draft", true)
                 })).json()
                 val id = draft.getValue("id").jsonPrimitive.content
                 try {
@@ -65,14 +69,29 @@ object ReleasePublisher {
                     throw e
                 }
                 check(api.request("PATCH", "/repos/$REPO/releases/$id", buildJsonObject { put("draft", false) }))
-                say("Релиз $version выложен на GitHub")
+                say(tr("Релиз $version выложен на GitHub", "Release $version published on GitHub"))
             } else check(existing)
             prefs.edit().putString("done", version).apply()
-            return true
+            return push(context, version)
         } catch (e: Exception) {
-            say("Релиз не выложен: ${e.message}")
+            say(tr("Релиз не выложен: ${e.message}", "Release not published: ${e.message}"))
             return false
         }
+    }
+
+    private fun push(context: Context, version: String): Boolean {
+        fun say(text: String) = Handler(context.mainLooper).post { Toast.makeText(context, text, Toast.LENGTH_LONG).show() }
+        return runCatching { dev.modforge.owner.pushRelease(context, version) }
+            .onSuccess { sent ->
+                if (sent) {
+                    prefs(context).edit().putString("pushed", version).apply()
+                    say(tr("Уведомление об обновлении отправлено всем", "Update notification sent to everyone"))
+                } else {
+                    say(tr("Уведомление не отправлено: выберите ключ Firebase в настройках", "Notification not sent: choose the Firebase key in settings"))
+                }
+            }
+            .onFailure { say(tr("Уведомление не отправилось: ${it.message}", "Notification failed: ${it.message}")) }
+            .isSuccess
     }
 
     private fun upload(token: String, id: String, name: String, apk: File) {
@@ -86,7 +105,7 @@ object ReleasePublisher {
             c.setRequestProperty("Content-Type", "application/vnd.android.package-archive")
             c.setFixedLengthStreamingMode(apk.length())
             c.outputStream.use { out -> apk.inputStream().use { it.copyTo(out) } }
-            if (c.responseCode !in 200..299) throw BuildException("GitHub ответил ${c.responseCode}")
+            if (c.responseCode !in 200..299) throw BuildException(tr("GitHub ответил ${c.responseCode}", "GitHub returned ${c.responseCode}"))
         } finally {
             c.disconnect()
         }
@@ -100,10 +119,10 @@ class PublishService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         getSystemService(NotificationManager::class.java)
-            .createNotificationChannel(NotificationChannel("publish", "Публикация релиза", NotificationManager.IMPORTANCE_LOW))
+            .createNotificationChannel(NotificationChannel("publish", tr("Публикация релиза", "Release publishing"), NotificationManager.IMPORTANCE_LOW))
         val notification = Notification.Builder(this, "publish")
             .setSmallIcon(android.R.drawable.stat_sys_upload)
-            .setContentTitle("Выкладываю релиз на GitHub")
+            .setContentTitle(tr("Выкладываю релиз на GitHub", "Publishing release on GitHub"))
             .setProgress(0, 0, true)
             .build()
         if (Build.VERSION.SDK_INT >= 29) startForeground(4504, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)

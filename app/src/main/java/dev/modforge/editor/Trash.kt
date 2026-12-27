@@ -1,5 +1,6 @@
 package dev.modforge.editor
 
+import dev.modforge.tr
 import java.io.File
 
 class Trash(private val dir: File) {
@@ -10,7 +11,7 @@ class Trash(private val dir: File) {
         File(slot, FROM).writeText(rel, Charsets.UTF_8)
         if (!file.renameTo(File(slot, ITEM))) {
             slot.deleteRecursively()
-            throw FileOpException("Не удалось перенести «${file.name}» в корзину")
+            throw FileOpException(tr("Не удалось перенести «${file.name}» в корзину", "Couldn't move \"${file.name}\" to Trash"))
         }
     }
 
@@ -27,7 +28,7 @@ class Trash(private val dir: File) {
     fun restore(id: String, root: File): String {
         val slot = File(dir, id)
         val item = File(slot, ITEM)
-        if (!item.exists()) throw FileOpException("В корзине этого уже нет")
+        if (!item.exists()) throw FileOpException(tr("В корзине этого уже нет", "This is no longer in Trash"))
         val rel = FileOps.restore(root, File(slot, FROM).readText(Charsets.UTF_8), item)
         slot.deleteRecursively()
         return rel
@@ -47,7 +48,7 @@ class Trash(private val dir: File) {
         while (true) {
             val slot = File(dir, "$now-${n++}")
             if (!slot.exists() && slot.mkdirs()) return slot
-            if (n > 10_000) throw FileOpException("Не удалось создать папку в корзине")
+            if (n > 10_000) throw FileOpException(tr("Не удалось создать папку в корзине", "Couldn't create a folder in Trash"))
         }
     }
 

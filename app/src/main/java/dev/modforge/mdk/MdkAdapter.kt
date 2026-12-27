@@ -1,5 +1,6 @@
 package dev.modforge.mdk
 
+import dev.modforge.tr
 import dev.modforge.generator.TemplateEngine
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -10,7 +11,6 @@ import kotlinx.serialization.json.JsonPrimitive
 class MdkException(message: String) : Exception(message)
 
 class AdaptResult(
-
     val files: Map<String, ByteArray>,
     val warnings: List<String>,
 )
@@ -45,8 +45,7 @@ class MdkAdapter(
 
     fun adapt(src: Map<String, ByteArray>, vars: Map<String, String>): AdaptResult {
         for (req in rules.required) {
-
-            if (req.split('|').none { it in src }) throw MdkException("В MDK нет обязательного файла: $req")
+            if (req.split('|').none { it in src }) throw MdkException(tr("В MDK нет обязательного файла: $req", "The MDK lacks a required file: $req"))
         }
         val pathC = compile(rules.pathRules)
         val textC = compile(rules.textRules)
@@ -97,13 +96,13 @@ class MdkAdapter(
     private fun applyJson(out: MutableMap<String, ByteArray>, pathC: Compiled?, vars: Map<String, String>) {
         for (edit in rules.json) {
             val file = applyRules(pathC, edit.file, vars)
-            val bytes = out[file] ?: throw MdkException("Нет файла метаданных: $file")
+            val bytes = out[file] ?: throw MdkException(tr("Нет файла метаданных: $file", "Metadata file missing: $file"))
             val parsed = try {
                 json.parseToJsonElement(String(bytes, Charsets.UTF_8))
             } catch (e: Exception) {
-                throw MdkException("$file: не удалось разобрать JSON (${e.message})")
+                throw MdkException(tr("$file: не удалось разобрать JSON (${e.message})", "$file: couldn't parse JSON (${e.message})"))
             }
-            var root = parsed as? JsonObject ?: throw MdkException("$file: ожидался JSON-объект")
+            var root = parsed as? JsonObject ?: throw MdkException(tr("$file: ожидался JSON-объект", "$file: expected a JSON object"))
             for ((dotted, value) in edit.set) {
                 root = setPath(root, dotted.split('.'), renderJson(value, vars))
             }
@@ -142,14 +141,13 @@ class MdkAdapter(
 
     private fun leftoverWarnings(files: Map<String, ByteArray>, vars: Map<String, String>): List<String> {
         if (rules.leftover.isEmpty()) return emptyList()
-
         val own = vars.values.joinToString(" ")
         val tokens = rules.leftover.filter { !own.contains(it) }
         val warnings = ArrayList<String>()
         for ((path, data) in files) {
             if (!isText(path)) continue
             val text = String(data, Charsets.UTF_8)
-            for (t in tokens) if (text.contains(t)) warnings += "$path: осталось «$t»"
+            for (t in tokens) if (text.contains(t)) warnings += tr("$path: осталось «$t»", "$path: “$t” left over")
         }
         return warnings
     }

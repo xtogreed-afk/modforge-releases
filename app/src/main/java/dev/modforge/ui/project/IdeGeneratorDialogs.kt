@@ -1,5 +1,8 @@
 package dev.modforge.ui.project
 
+import dev.modforge.tr
+import dev.modforge.editor.writeTextSafe
+import dev.modforge.editor.writeBytesSafe
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -17,6 +20,8 @@ internal class IdeDialogState {
     var workshop by mutableStateOf(false)
     var palette by mutableStateOf(false)
     var recipe by mutableStateOf(false)
+    var recipeResult by mutableStateOf("")
+    var lootBlock by mutableStateOf("")
     var loot by mutableStateOf(false)
     var model by mutableStateOf(false)
     var importAsset by mutableStateOf(false)
@@ -64,6 +69,7 @@ internal fun IdeGeneratorDialogs(
             if (lang.isFile) dev.modforge.generator.CommonItems.fromLang(lang.readText(Charsets.UTF_8), cfg.modId) else emptyList()
         }
         RecipeDialog(
+            initialResult = dialogs.recipeResult,
             mcVersion = cfg.mcVersion,
             modId = cfg.modId,
             recipesDir = dev.modforge.data.Mc.recipesDir(cfg.mcVersion),
@@ -74,13 +80,13 @@ internal fun IdeGeneratorDialogs(
                 try {
                     val f = File(root, rel)
                     f.parentFile?.mkdirs()
-                    f.writeText(json, Charsets.UTF_8)
+                    f.writeTextSafe(json)
                     dialogs.recipe = false
                     onFilesChanged()
                     open(rel)
                     null
                 } catch (e: Exception) {
-                    "Не удалось создать: ${e.message ?: e.javaClass.simpleName}"
+                    tr("Не удалось создать: ${e.message ?: e.javaClass.simpleName}", "Couldn't create: ${e.message ?: e.javaClass.simpleName}")
                 }
             },
         )
@@ -92,6 +98,7 @@ internal fun IdeGeneratorDialogs(
             if (lang.isFile) lang.readText(Charsets.UTF_8) else ""
         }
         LootDialog(
+            initialBlock = dialogs.lootBlock,
             mcVersion = cfg.mcVersion,
             modId = cfg.modId,
             lootDir = dev.modforge.data.Mc.lootDir(cfg.mcVersion),
@@ -103,13 +110,13 @@ internal fun IdeGeneratorDialogs(
                 try {
                     val f = File(root, rel)
                     f.parentFile?.mkdirs()
-                    f.writeText(json, Charsets.UTF_8)
+                    f.writeTextSafe(json)
                     dialogs.loot = false
                     onFilesChanged()
                     open(rel)
                     null
                 } catch (e: Exception) {
-                    "Не удалось создать: ${e.message ?: e.javaClass.simpleName}"
+                    tr("Не удалось создать: ${e.message ?: e.javaClass.simpleName}", "Couldn't create: ${e.message ?: e.javaClass.simpleName}")
                 }
             },
         )
@@ -133,14 +140,14 @@ internal fun IdeGeneratorDialogs(
                     files.forEach { gf ->
                         val f = File(root, gf.path)
                         f.parentFile?.mkdirs()
-                        f.writeText(gf.content, Charsets.UTF_8)
+                        f.writeTextSafe(gf.content)
                     }
                     dialogs.model = false
                     onFilesChanged()
                     open(files.first().path)
                     null
                 } catch (e: Exception) {
-                    "Не удалось создать: ${e.message ?: e.javaClass.simpleName}"
+                    tr("Не удалось создать: ${e.message ?: e.javaClass.simpleName}", "Couldn't create: ${e.message ?: e.javaClass.simpleName}")
                 }
             },
         )
@@ -311,7 +318,7 @@ internal fun IdeGeneratorDialogs(
         if (loaded == null) {
             LaunchedEffect(Unit) {
                 dialogs.meta = false
-                snackbar.showSnackbar(parsed.exceptionOrNull()?.message ?: "Не удалось прочитать файл метаданных")
+                snackbar.showSnackbar(parsed.exceptionOrNull()?.message ?: tr("Не удалось прочитать файл метаданных", "Couldn't read the metadata file"))
             }
         } else {
             val iconBytes = remember(refresh) {
@@ -361,14 +368,14 @@ internal fun IdeGeneratorDialogs(
                     files.forEach { pf ->
                         val f = File(root, pf.path)
                         f.parentFile?.mkdirs()
-                        f.writeBytes(pf.bytes)
+                        f.writeBytesSafe(pf.bytes)
                     }
                     dialogs.importAsset = false
                     onFilesChanged()
                     files.firstOrNull { it.path.endsWith(".json") }?.let { open(it.path) }
                     null
                 } catch (e: Exception) {
-                    "Не удалось сохранить: ${e.message ?: e.javaClass.simpleName}"
+                    tr("Не удалось сохранить: ${e.message ?: e.javaClass.simpleName}", "Couldn't save: ${e.message ?: e.javaClass.simpleName}")
                 }
             },
         )
@@ -385,7 +392,6 @@ internal fun IdeGeneratorDialogs(
                     ?: emptyList()
             }.filter { dev.modforge.editor.TexturePaths.parse(it) != null }
         }
-
         val missing = remember(refresh) {
             val refs = sortedSetOf<String>()
             listOf("block", "item").forEach { d ->
@@ -412,11 +418,11 @@ internal fun IdeGeneratorDialogs(
                 try {
                     val f = File(root, rel)
                     f.parentFile?.mkdirs()
-                    f.writeBytes(png)
+                    f.writeBytesSafe(png)
                     onFilesChanged()
                     null
                 } catch (e: Exception) {
-                    "Не удалось сохранить: ${e.message ?: e.javaClass.simpleName}"
+                    tr("Не удалось сохранить: ${e.message ?: e.javaClass.simpleName}", "Couldn't save: ${e.message ?: e.javaClass.simpleName}")
                 }
             },
         )

@@ -43,12 +43,7 @@ def neo_to_mc(v):
 def neoforge():
     data = json.loads(http('https://maven.neoforged.net/api/maven/versions/releases/net/neoforged/neoforge'))
     return releases(filter(None, map(neo_to_mc, data['versions'])), '1.20.2')
-
-def quilt():
-    qsl = json.loads(http('https://api.modrinth.com/v2/project/qsl/version?loaders=%5B%22quilt%22%5D'))
-    games = {g for e in qsl for g in e.get('game_versions', [])}
-    return releases(games & stable('https://meta.quiltmc.org/v3/versions/game'))
-SOURCES = {'fabric': fabric, 'forge': forge, 'neoforge': neoforge, 'quilt': quilt}
+SOURCES = {'fabric': fabric, 'forge': forge, 'neoforge': neoforge}
 
 def b64(raw):
     return base64.urlsafe_b64encode(raw).rstrip(b'=')

@@ -1,13 +1,14 @@
 package dev.modforge.generator
 
+import dev.modforge.tr
 import dev.modforge.data.Mc
 
 enum class ModelKind(val label: String, val isBlock: Boolean) {
-    BLOCK_ALL("Блок: одна текстура", true),
-    BLOCK_COLUMN("Блок: торец и бок", true),
-    BLOCK_BOTTOM_TOP("Блок: верх, низ, бок", true),
-    ITEM("Предмет", false),
-    TOOL("Инструмент или оружие", false),
+    BLOCK_ALL(tr("Блок: одна текстура", "Block: single texture"), true),
+    BLOCK_COLUMN(tr("Блок: торец и бок", "Block: end and side"), true),
+    BLOCK_BOTTOM_TOP(tr("Блок: верх, низ, бок", "Block: top, bottom, side"), true),
+    ITEM(tr("Предмет", "Item"), false),
+    TOOL(tr("Инструмент или оружие", "Tool or weapon"), false),
 }
 
 data class GeneratedFile(val path: String, val content: String)
@@ -16,7 +17,7 @@ object ModelWriter {
     private val NAME = Regex("^[a-z0-9_]{1,64}$")
 
     fun checkName(name: String): String? =
-        if (NAME.matches(name)) null else "Имя: a-z, 0-9, _ (до 64 символов)"
+        if (NAME.matches(name)) null else tr("Имя: a-z, 0-9, _ (до 64 символов)", "Name: a-z, 0-9, _ (up to 64 characters)")
 
     fun usesItemsDir(mc: String) = Mc.compare(mc, "1.21.4") >= 0
 

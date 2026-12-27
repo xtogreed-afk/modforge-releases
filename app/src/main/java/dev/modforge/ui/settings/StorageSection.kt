@@ -1,5 +1,6 @@
 package dev.modforge.ui.settings
 
+import dev.modforge.tr
 import android.content.Context
 import android.net.Uri
 import android.os.Build
@@ -40,6 +41,10 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import dev.modforge.ErrorLog
+import dev.modforge.Stats
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Switch
+import androidx.compose.ui.semantics.Role
 import dev.modforge.editor.Backup
 import dev.modforge.editor.Trash
 import java.io.File
@@ -54,7 +59,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private fun megabytes(bytes: Long) = "%.1f МБ".format(bytes / 1048576.0)
+private fun megabytes(bytes: Long) = tr("%.1f МБ", "%.1f MB").format(bytes / 1048576.0)
 
 private fun toast(context: Context, text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
 
@@ -86,13 +91,13 @@ fun TrashService(modId: String?, restored: () -> Unit) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                toast(context, e.message ?: "Не получилось")
+                toast(context, e.message ?: tr("Не получилось", "Something went wrong"))
             }
             version++
         }
     }
 
-    Service("Корзина", if (list.isEmpty()) "Пусто" else "Элементов: ${list.size} · ${megabytes(total)}") {
+    Service(tr("Корзина", "Trash"), if (list.isEmpty()) tr("Пусто", "Empty") else tr("Элементов: ${list.size} · ${megabytes(total)}", "Items: ${list.size} · ${megabytes(total)}")) {
         list.take(100).forEach { item ->
             val e = item.entry
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -105,26 +110,26 @@ fun TrashService(modId: String?, restored: () -> Unit) {
                 }
                 IconButton(onClick = {
                     val root = File(File(context.filesDir, "projects"), item.modId)
-                    run("Восстановлено", {
-                        if (!root.isDirectory) throw IOException("Проекта ${item.modId} больше нет")
+                    run(tr("Восстановлено", "Restored"), {
+                        if (!root.isDirectory) throw IOException(tr("Проекта ${item.modId} больше нет", "Project ${item.modId} no longer exists"))
                         Trash.of(context.filesDir, item.modId).restore(e.id, root)
                     }, restored)
-                }) { Icon(Icons.Rounded.Restore, "Восстановить ${e.rel}") }
-                IconButton(onClick = { confirmRemove = item }) { Icon(Icons.Rounded.Delete, "Удалить навсегда ${e.rel}") }
+                }) { Icon(Icons.Rounded.Restore, tr("Восстановить ${e.rel}", "Restore ${e.rel}")) }
+                IconButton(onClick = { confirmRemove = item }) { Icon(Icons.Rounded.Delete, tr("Удалить навсегда ${e.rel}", "Delete ${e.rel} permanently")) }
             }
         }
-        if (list.size > 100) Text("Показаны первые 100", style = MaterialTheme.typography.bodySmall)
-        if (list.isNotEmpty()) TextButton(onClick = { confirmClear = true }) { Text("Очистить корзину") }
+        if (list.size > 100) Text(tr("Показаны первые 100", "Showing the first 100"), style = MaterialTheme.typography.bodySmall)
+        if (list.isNotEmpty()) TextButton(onClick = { confirmClear = true }) { Text(tr("Очистить корзину", "Empty Trash")) }
     }
 
     confirmRemove?.let { item ->
-        Confirm("Удалить навсегда?", item.entry.rel, onDismiss = { confirmRemove = null }) {
+        Confirm(tr("Удалить навсегда?", "Delete permanently?"), item.entry.rel, onDismiss = { confirmRemove = null }) {
             confirmRemove = null
             run(null, { Trash.of(context.filesDir, item.modId).remove(item.entry.id) })
         }
     }
     if (confirmClear) Confirm(
-        "Очистить корзину?", "Элементов: ${list.size}. Вернуть их будет нельзя.", onDismiss = { confirmClear = false },
+        tr("Очистить корзину?", "Empty Trash?"), tr("Элементов: ${list.size}. Вернуть их будет нельзя.", "Items: ${list.size}. They can't be restored."), onDismiss = { confirmClear = false },
     ) {
         confirmClear = false
         val mods = list.map { it.modId }.distinct()
@@ -138,8 +143,8 @@ private fun Confirm(title: String, text: String, onDismiss: () -> Unit, onOk: ()
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(text) },
-        confirmButton = { TextButton(onClick = onOk) { Text("Удалить") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
+        confirmButton = { TextButton(onClick = onOk) { Text(tr("Удалить", "Delete")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Отмена", "Cancel")) } },
     )
 }
 
@@ -152,8 +157,8 @@ fun CacheService(busy: Boolean) {
         value = withContext(Dispatchers.IO) { context.cacheDir.walkBottomUp().filter { it.isFile }.sumOf { it.length() } }
     }
 
-    Service("Кэш", size?.let { megabytes(it) } ?: "Считаю…") {
-        Text("Временные файлы. Проекты, индекс и офлайн-MDK сюда не входят.", style = MaterialTheme.typography.bodySmall)
+    Service(tr("Кэш", "Cache"), size?.let { megabytes(it) } ?: tr("Считаю…", "Calculating…")) {
+        Text(tr("Временные файлы. Проекты, индекс и офлайн-MDK сюда не входят.", "Temporary files. Projects, the index and offline MDKs aren't included."), style = MaterialTheme.typography.bodySmall)
         TextButton(
             enabled = !busy && (size ?: 0L) > 0L,
             onClick = {
@@ -162,7 +167,7 @@ fun CacheService(busy: Boolean) {
                     version++
                 }
             },
-        ) { Text(if (busy) "Идёт загрузка индекса" else "Очистить") }
+        ) { Text(if (busy) tr("Идёт загрузка индекса", "Index download in progress") else tr("Очистить", "Clear")) }
     }
 }
 
@@ -178,15 +183,14 @@ fun BackupService() {
         job = scope.launch {
             try {
                 val n = withContext(Dispatchers.IO) {
-                    val out = context.contentResolver.openOutputStream(uri) ?: throw IOException("Не удалось открыть файл")
+                    val out = context.contentResolver.openOutputStream(uri) ?: throw IOException(tr("Не удалось открыть файл", "Couldn't open the file"))
                     out.use { Backup.zip(File(context.filesDir, "projects"), it) { ensureActive() } }
                 }
-                toast(context, "Сохранено файлов: $n")
+                toast(context, tr("Сохранено файлов: $n", "Files saved: $n"))
             } catch (e: Exception) {
-
                 runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
                 if (e is CancellationException) throw e
-                toast(context, "Не удалось сделать копию: ${e.message ?: e.javaClass.simpleName}")
+                toast(context, tr("Не удалось сделать копию: ${e.message ?: e.javaClass.simpleName}", "Couldn't make a backup: ${e.message ?: e.javaClass.simpleName}"))
             } finally {
                 busy = false
             }
@@ -197,10 +201,10 @@ fun BackupService() {
         if (uri != null) write(uri)
     }
 
-    Service("Резервная копия", "Все проекты в один zip") {
+    Service(tr("Резервная копия", "Backup"), tr("Все проекты в один zip", "All projects in one zip")) {
         Text(
-            "Копии сами сохраняются в «Загрузки/ModForge» при выходе из приложения (Android 10+). Без build и кэшей. Восстановить можно через «Импорт проекта (.zip)» " +
-                "в меню главного экрана.",
+            tr("Копии сами сохраняются в «Загрузки/ModForge» при выходе из приложения (Android 10+). Без build и кэшей. Восстановить можно через «Импорт проекта (.zip)» ", "Copies are saved to “Download/ModForge” automatically when you leave the app (Android 10+). Build folders and caches are excluded. Restore with “Import project (.zip)” ") +
+                tr("в меню главного экрана.", "in the home screen menu."),
             style = MaterialTheme.typography.bodySmall,
         )
         TextButton(onClick = {
@@ -208,22 +212,35 @@ fun BackupService() {
             try {
                 picker.launch("modforge-backup-$day.zip")
             } catch (e: android.content.ActivityNotFoundException) {
-                toast(context, "В системе нет окна выбора файлов")
+                toast(context, tr("В системе нет окна выбора файлов", "No file picker available on this system"))
             }
-        }) { Text("Сохранить копию…") }
+        }) { Text(tr("Сохранить копию…", "Save a copy…")) }
     }
 
     if (busy) AlertDialog(
         onDismissRequest = {},
-        title = { Text("Копирую проекты…") },
+        title = { Text(tr("Копирую проекты…", "Copying projects…")) },
         text = { LinearProgressIndicator(Modifier.fillMaxWidth()) },
-        confirmButton = { TextButton(onClick = { job?.cancel() }) { Text("Отмена") } },
+        confirmButton = { TextButton(onClick = { job?.cancel() }) { Text(tr("Отмена", "Cancel")) } },
     )
 }
 
 private fun version(context: Context): String = runCatching {
     context.packageManager.getPackageInfo(context.packageName, 0).versionName
 }.getOrNull() ?: "?"
+
+private fun phoneInfo(context: Context): List<Pair<String, String>> {
+    fun size(bytes: Long) = android.text.format.Formatter.formatShortFileSize(context, bytes)
+    val memory = android.app.ActivityManager.MemoryInfo()
+    (context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(memory)
+    return listOf(
+        tr("Модель", "Model") to "${Build.MANUFACTURER} ${Build.MODEL}",
+        "Android" to "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
+        tr("Процессор", "CPU") to Build.SUPPORTED_ABIS.firstOrNull().orEmpty(),
+        tr("Память", "RAM") to size(memory.totalMem),
+        tr("Свободно на диске", "Free storage") to size(context.filesDir.usableSpace),
+    )
+}
 
 @Composable
 fun AboutService() {
@@ -233,30 +250,51 @@ fun AboutService() {
     var show by remember { mutableStateOf(false) }
     val log = remember(reload) { ErrorLog.read(ErrorLog.file(context.filesDir)) }
 
-    Service("О приложении", "ModForge ${version(context)}") {
+    Service(tr("О приложении", "About"), "ModForge ${version(context)}") {
         Column(Modifier.padding(bottom = 8.dp)) {
-            Text("Android ${Build.VERSION.RELEASE} · ${Build.MANUFACTURER} ${Build.MODEL}", style = MaterialTheme.typography.bodySmall)
+            val phone = remember { phoneInfo(context) }
+            Text(tr("О телефоне", "This phone"), style = MaterialTheme.typography.titleSmall)
+            phone.forEach { (label, value) -> Text("$label: $value", style = MaterialTheme.typography.bodySmall) }
+
+            var stats by remember { mutableStateOf(Stats.enabled(context)) }
+            Row(
+                Modifier.fillMaxWidth()
+                    .toggleable(stats, role = Role.Switch) { stats = it; Stats.setEnabled(context.applicationContext, it) }
+                    .padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(tr("Анонимная статистика", "Anonymous statistics"), Modifier.weight(1f))
+                Switch(stats, onCheckedChange = null)
+            }
+
+            Text(tr("Что нового", "What's new"), style = MaterialTheme.typography.titleSmall)
+            listOf(
+                tr("Долгое нажатие на проект: выбор, экспорт и удаление.", "Long-press a project to select, export or delete."),
+                tr("Обучение от создания проекта до сборки.", "A tutorial from creating a project to building it."),
+                tr("Выбор языка и вход через GitHub при первом запуске.", "Language choice and GitHub sign-in on first launch."),
+                tr("Анонимная статистика, её можно выключить.", "Anonymous statistics, which you can turn off."),
+            ).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
             TextButton(onClick = { show = true }, enabled = log.isNotEmpty()) {
-                Text(if (log.isEmpty()) "Падений не записано" else "Журнал ошибок")
+                Text(if (log.isEmpty()) tr("Падений не записано", "No crashes recorded") else tr("Журнал ошибок", "Error log"))
             }
         }
     }
 
     if (show) AlertDialog(
         onDismissRequest = { show = false },
-        title = { Text("Журнал ошибок") },
+        title = { Text(tr("Журнал ошибок", "Error log")) },
         text = {
             Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
                 Text(log, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
             }
         },
         confirmButton = {
-            TextButton(onClick = { clipboard.setText(AnnotatedString(log)); toast(context, "Скопировано") }) { Text("Копировать") }
+            TextButton(onClick = { clipboard.setText(AnnotatedString(log)); toast(context, tr("Скопировано", "Copied")) }) { Text(tr("Копировать", "Copy")) }
         },
         dismissButton = {
             Row {
-                TextButton(onClick = { ErrorLog.file(context.filesDir).delete(); reload++; show = false }) { Text("Очистить") }
-                TextButton(onClick = { show = false }) { Text("Закрыть") }
+                TextButton(onClick = { ErrorLog.file(context.filesDir).delete(); reload++; show = false }) { Text(tr("Очистить", "Clear")) }
+                TextButton(onClick = { show = false }) { Text(tr("Закрыть", "Close")) }
             }
         },
     )

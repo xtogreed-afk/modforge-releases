@@ -14,9 +14,13 @@ class ModForgeApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        L10n.en = L10n.resolve(
+            getSharedPreferences("app_settings", MODE_PRIVATE).getString("language", null),
+            android.content.res.Resources.getSystem().configuration.locales[0].language,
+        )
         val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull()
         ErrorLog.install(filesDir, "ModForge $version · Android ${android.os.Build.VERSION.RELEASE}")
-        val loaders = listOf("fabric", "forge", "neoforge", "quilt")
+        val loaders = listOf("fabric", "forge", "neoforge")
         runCatching { VersionCheckJob.sync(this, loaders) }
         Push.sync(this, loaders)
         runCatching { SubscriptionReminder.schedule(this) }

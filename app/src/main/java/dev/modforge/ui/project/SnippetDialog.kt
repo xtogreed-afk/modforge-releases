@@ -1,5 +1,8 @@
 package dev.modforge.ui.project
 
+import androidx.compose.foundation.layout.fillMaxSize
+import dev.modforge.ui.components.MfScreen
+import dev.modforge.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -12,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -36,7 +38,7 @@ import dev.modforge.generator.Snippet
 import dev.modforge.generator.SnippetCtx
 import dev.modforge.generator.SnippetLibrary
 
-private const val ALL = "Все"
+private val ALL = tr("Все", "All")
 
 private fun preview(s: Snippet, ctx: SnippetCtx): String =
     SnippetLibrary.fill(s.body, ctx)
@@ -50,7 +52,6 @@ fun SnippetDialog(
     ctx: SnippetCtx,
     selection: String,
     onInsert: (Snippet) -> Unit,
-
     onSaveUser: (String, String) -> String?,
     onDelete: (String) -> Unit,
     onDismiss: () -> Unit,
@@ -69,19 +70,18 @@ fun SnippetDialog(
     }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        ToolSurface(onDismiss) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Сниппеты", style = MaterialTheme.typography.titleLarge)
+        MfScreen(tr("Сниппеты", "Snippets"), onDismiss) { insets ->
+            Column(Modifier.fillMaxSize().padding(insets).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
 
                 if (creating) {
                     OutlinedTextField(
                         value = newTitle, onValueChange = { newTitle = it; error = null },
-                        label = { Text("Название") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        label = { Text(tr("Название", "Title")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     )
                     OutlinedTextField(
                         value = newBody, onValueChange = { newBody = it; error = null },
-                        label = { Text("Текст") },
-                        supportingText = { Text("{{cursor}} — где поставить курсор, {{mod_id}} и {{package}} подставятся сами, import-строки сверху подключатся") },
+                        label = { Text(tr("Текст", "Text")) },
+                        supportingText = { Text(tr("{{cursor}} — где поставить курсор, {{mod_id}} и {{package}} подставятся сами, import-строки сверху подключатся", "{{cursor}} sets the cursor position, {{mod_id}} and {{package}} are filled in, import lines at the top are added")) },
                         textStyle = androidx.compose.ui.text.TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp),
                         minLines = 4,
                         maxLines = 10,
@@ -89,16 +89,16 @@ fun SnippetDialog(
                     )
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TextButton(onClick = { creating = false; error = null }) { Text("Назад") }
+                        TextButton(onClick = { creating = false; error = null }) { Text(tr("Назад", "Back")) }
                         TextButton(onClick = {
                             val e = onSaveUser(newTitle, newBody)
                             if (e == null) { creating = false; newTitle = ""; newBody = ""; category = SnippetLibrary.CAT_USER } else error = e
-                        }) { Text("Сохранить") }
+                        }) { Text(tr("Сохранить", "Save")) }
                     }
                 } else {
                     OutlinedTextField(
                         value = query, onValueChange = { query = it },
-                        label = { Text("Поиск") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        label = { Text(tr("Поиск", "Search")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     )
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         (listOf(ALL) + SnippetLibrary.CATEGORIES).forEach { c ->
@@ -106,12 +106,12 @@ fun SnippetDialog(
                         }
                     }
                     if (selection.isNotBlank()) {
-                        Text("Выделено символов: ${selection.length}. Встроенный сниппет «Обернуть…» использует это выделение.", style = MaterialTheme.typography.bodySmall)
+                        Text(tr("Выделено символов: ${selection.length}. Встроенный сниппет «Обернуть…» использует это выделение.", "Characters selected: ${selection.length}. The built-in “Wrap…” snippet uses this selection."), style = MaterialTheme.typography.bodySmall)
                     }
 
                     if (shown.isEmpty()) {
                         Text(
-                            if (category == SnippetLibrary.CAT_USER && q.isEmpty()) "Своих сниппетов пока нет" else "Ничего не найдено",
+                            if (category == SnippetLibrary.CAT_USER && q.isEmpty()) tr("Своих сниппетов пока нет", "No custom snippets yet") else tr("Ничего не найдено", "Nothing found"),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
@@ -122,7 +122,7 @@ fun SnippetDialog(
                         items(shown, key = { it.id }) { s ->
                             Column(
                                 Modifier.fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(MaterialTheme.shapes.small)
                                     .background(MaterialTheme.colorScheme.surfaceVariant)
                                     .clickable { onInsert(s) }
                                     .padding(10.dp),
@@ -144,7 +144,7 @@ fun SnippetDialog(
                                 }
                                 if (s.user) {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                        TextButton(onClick = { onDelete(s.id) }) { Text("Удалить") }
+                                        TextButton(onClick = { onDelete(s.id) }) { Text(tr("Удалить", "Delete")) }
                                     }
                                 }
                             }
@@ -153,9 +153,9 @@ fun SnippetDialog(
 
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         TextButton(onClick = { newBody = selection; creating = true }) {
-                            Text(if (selection.isNotBlank()) "Сохранить выделенное…" else "Новый сниппет…")
+                            Text(if (selection.isNotBlank()) tr("Сохранить выделенное…", "Save selection…") else tr("Новый сниппет…", "New snippet…"))
                         }
-                        TextButton(onClick = onDismiss) { Text("Закрыть") }
+                        TextButton(onClick = onDismiss) { Text(tr("Закрыть", "Close")) }
                     }
                 }
             }

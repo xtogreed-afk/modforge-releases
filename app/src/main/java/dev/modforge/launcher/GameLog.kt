@@ -1,5 +1,6 @@
 package dev.modforge.launcher
 
+import dev.modforge.tr
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -17,8 +18,8 @@ object GameLog {
                 val crash = files.list("$dir/crash-reports").filter { it.endsWith(".txt") }.maxOrNull()
                 buildString {
                     appendLine("== ${v.dirName}")
-                    if (crash != null) appendLine("-- $crash (может быть старым, смотри дату)\n" + files.readText("$dir/crash-reports/$crash", 8_000).orEmpty())
-                    appendLine("-- конец latest.log\n" + (files.readTail("$dir/logs/latest.log", 8_000) ?: "лога нет"))
+                    if (crash != null) appendLine(tr("-- $crash (может быть старым, смотрите дату)\n", "-- $crash (may be old, check the date)\n") + files.readText("$dir/crash-reports/$crash", 8_000).orEmpty())
+                    appendLine(tr("-- конец latest.log\n", "-- end of latest.log\n") + (files.readTail("$dir/logs/latest.log", 8_000) ?: tr("лога нет", "no log")))
                 }
             }.take(24_000)
         }

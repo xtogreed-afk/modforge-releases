@@ -1,5 +1,7 @@
 package dev.modforge.ui.project
 
+import androidx.compose.material3.ButtonDefaults
+import dev.modforge.tr
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ColorMatrix
@@ -32,7 +34,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Redo
@@ -271,7 +272,7 @@ private val DEFAULT_PALETTE: List<Int> = listOf<Long>(
     0xFFB06BDD, 0xFFE86FA8, 0xFFE8D5B5, 0xFFD8D2C4, 0x00000000, 0x80FFFFFF, 0x80000000, 0x80FF0000,
 ).map { it.toInt() }
 
-private const val CANVAS_SIZES_NOTE = "Стороны от 1 до 256"
+private val CANVAS_SIZES_NOTE = tr("Стороны от 1 до 256", "Sides from 1 to 256")
 
 @Composable
 fun TextureEditorDialog(
@@ -296,7 +297,14 @@ fun TextureEditorDialog(
     LaunchedEffect(initialPath) {
         val p = initialPath ?: return@LaunchedEffect
         val parsed = TexturePaths.parse(p) ?: return@LaunchedEffect
-        val bytes = readFile(p) ?: return@LaunchedEffect
+        val bytes = readFile(p)
+        if (bytes == null) {
+            if (!fileExists(p)) {
+                doc = TextureDoc(PixelImage(16, 16))
+                target = Target(parsed.first, parsed.second)
+            }
+            return@LaunchedEffect
+        }
         val (img, _) = decodePng(bytes)
         if (img != null) {
             doc = TextureDoc(img)
@@ -334,7 +342,7 @@ fun TextureEditorDialog(
                         val err = onSave(TexturePaths.path(modId, t.isBlock, t.name), PngEncoder.encode(d.image))
                         if (err == null) {
                             d.dirty = false
-                            status = "Сохранено"
+                            status = tr("Сохранено", "Saved")
                         } else {
                             status = err
                         }
@@ -347,19 +355,19 @@ fun TextureEditorDialog(
     if (confirmClose) {
         AlertDialog(
             onDismissRequest = { confirmClose = false },
-            title = { Text("Закрыть без сохранения?") },
-            text = { Text("В текстуре есть несохранённые изменения.") },
-            confirmButton = { TextButton(onClick = { confirmClose = false; onDismiss() }) { Text("Закрыть") } },
-            dismissButton = { TextButton(onClick = { confirmClose = false }) { Text("Остаться") } },
+            title = { Text(tr("Закрыть без сохранения?", "Close without saving?")) },
+            text = { Text(tr("В текстуре есть несохранённые изменения.", "The texture has unsaved changes.")) },
+            confirmButton = { TextButton(onClick = { confirmClose = false; onDismiss() }) { Text(tr("Закрыть", "Close")) } },
+            dismissButton = { TextButton(onClick = { confirmClose = false }) { Text(tr("Остаться", "Stay")) } },
         )
     }
 }
 
 private fun decodePng(bytes: ByteArray): Pair<PixelImage?, String?> {
-    val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null to "Не удалось прочитать PNG"
+    val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null to tr("Не удалось прочитать PNG", "Couldn't read the PNG")
     try {
         if (bmp.width > PixelImage.MAX_SIDE || bmp.height > PixelImage.MAX_SIDE) {
-            return null to "Картинка ${bmp.width}×${bmp.height}: редактор открывает не больше ${PixelImage.MAX_SIDE}×${PixelImage.MAX_SIDE}"
+            return null to tr("Картинка ${bmp.width}×${bmp.height}: редактор открывает не больше ${PixelImage.MAX_SIDE}×${PixelImage.MAX_SIDE}", "Image is ${bmp.width}×${bmp.height}: the editor opens up to ${PixelImage.MAX_SIDE}×${PixelImage.MAX_SIDE}")
         }
         val px = IntArray(bmp.width * bmp.height)
         bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
@@ -397,7 +405,7 @@ private fun TextureStart(
             } ?: "texture"
             val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
             if (bytes == null || bytes.size > ModelImport.MAX_BYTES) {
-                error = "Не удалось прочитать файл"
+                error = tr("Не удалось прочитать файл", "Couldn't read the file")
                 return@rememberLauncherForActivityResult
             }
             val (img, err) = decodePng(bytes)
@@ -409,7 +417,7 @@ private fun TextureStart(
                 error = null
             }
         } catch (e: Exception) {
-            error = "Не удалось прочитать файл: ${e.message ?: e.javaClass.simpleName}"
+            error = tr("Не удалось прочитать файл: ${e.message ?: e.javaClass.simpleName}", "Couldn't read the file: ${e.message ?: e.javaClass.simpleName}")
         }
     }
 
@@ -425,7 +433,7 @@ private fun TextureStart(
         val bad = ModelWriter.checkName(texName)
         if (bad != null) { error = bad; return }
         val path = TexturePaths.path(modId, block, texName)
-        if (fileExists(path)) { error = "Такая текстура уже есть: откройте её из списка ниже"; return }
+        if (fileExists(path)) { error = tr("Такая текстура уже есть: откройте её из списка ниже", "This texture already exists: open it from the list below"); return }
         val img = imported ?: run {
             val s = newSize()
             if (s == null) { error = CANVAS_SIZES_NOTE; return }
@@ -437,7 +445,7 @@ private fun TextureStart(
     fun openExisting(path: String) {
         val parsed = TexturePaths.parse(path) ?: return
         val bytes = readFile(path)
-        if (bytes == null) { error = "Не удалось прочитать $path"; return }
+        if (bytes == null) { error = tr("Не удалось прочитать $path", "Couldn't read $path"); return }
         val (img, err) = decodePng(bytes)
         if (img == null) { error = err; return }
         onOpen(TextureDoc(img), Target(parsed.first, parsed.second))
@@ -447,15 +455,15 @@ private fun TextureStart(
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, "Закрыть") }
-            Text("Редактор текстур", style = MaterialTheme.typography.titleLarge)
+            IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, tr("Закрыть", "Close")) }
+            Text(tr("Редактор текстур", "Texture editor"), style = MaterialTheme.typography.titleLargeEmphasized)
         }
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (missing.isNotEmpty()) {
-                Text("Не хватает текстур (из моделей)", style = MaterialTheme.typography.labelLarge)
+                Text(tr("Не хватает текстур (из моделей)", "Missing textures (from models)"), style = MaterialTheme.typography.labelLarge)
                 missing.forEach { path ->
                     val p = TexturePaths.parse(path)
                     if (p != null) {
@@ -464,46 +472,46 @@ private fun TextureStart(
                             fontFamily = FontFamily.Monospace,
                             fontSize = 13.sp,
                             modifier = Modifier.fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(MaterialTheme.shapes.small)
                                 .background(MaterialTheme.colorScheme.surfaceVariant)
                                 .clickable { isBlock = p.first; name = p.second; create(p.first, p.second) }
                                 .padding(12.dp),
                         )
                     }
                 }
-                Text("Нажмите, чтобы нарисовать. Размер берётся из выбора ниже.", style = MaterialTheme.typography.bodySmall)
+                Text(tr("Нажмите, чтобы нарисовать. Размер берётся из выбора ниже.", "Tap to draw. The size comes from the choice below."), style = MaterialTheme.typography.bodySmall)
             }
 
-            Text("Новая текстура", style = MaterialTheme.typography.titleMedium)
+            Text(tr("Новая текстура", "New texture"), style = MaterialTheme.typography.titleMediumEmphasized)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = isBlock, onClick = { isBlock = true; error = null }, label = { Text("Блок") })
-                FilterChip(selected = !isBlock, onClick = { isBlock = false; error = null }, label = { Text("Предмет") })
+                FilterChip(selected = isBlock, onClick = { isBlock = true; error = null }, label = { Text(tr("Блок", "Block")) })
+                FilterChip(selected = !isBlock, onClick = { isBlock = false; error = null }, label = { Text(tr("Предмет", "Item")) })
             }
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it; error = null },
-                label = { Text("Имя (a-z, 0-9, _)") },
+                label = { Text(tr("Имя (a-z, 0-9, _)", "Name (a-z, 0-9, _)")) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             if (imported == null) {
-                Text("Размер", style = MaterialTheme.typography.labelLarge)
+                Text(tr("Размер", "Size"), style = MaterialTheme.typography.labelLarge)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(16, 32, 64, 128).forEach { s ->
                         FilterChip(selected = sizeChoice == s, onClick = { sizeChoice = s; error = null }, label = { Text("$s×$s") })
                     }
-                    FilterChip(selected = sizeChoice == 0, onClick = { sizeChoice = 0; error = null }, label = { Text("Свой") })
+                    FilterChip(selected = sizeChoice == 0, onClick = { sizeChoice = 0; error = null }, label = { Text(tr("Свой", "Custom")) })
                 }
                 if (sizeChoice == 0) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(
                             value = wText, onValueChange = { wText = it.filter(Char::isDigit).take(3); error = null },
-                            label = { Text("Ширина") }, singleLine = true, modifier = Modifier.weight(1f),
+                            label = { Text(tr("Ширина", "Width")) }, singleLine = true, modifier = Modifier.weight(1f),
                         )
                         Text("×")
                         OutlinedTextField(
                             value = hText, onValueChange = { hText = it.filter(Char::isDigit).take(3); error = null },
-                            label = { Text("Высота") }, singleLine = true, modifier = Modifier.weight(1f),
+                            label = { Text(tr("Высота", "Height")) }, singleLine = true, modifier = Modifier.weight(1f),
                         )
                     }
                     Text(CANVAS_SIZES_NOTE, style = MaterialTheme.typography.bodySmall)
@@ -511,25 +519,25 @@ private fun TextureStart(
             } else {
                 val img = imported
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Из файла: ${img?.width}×${img?.height}", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { imported = null }) { Text("Убрать") }
+                    Text(tr("Из файла: ${img?.width}×${img?.height}", "From file: ${img?.width}×${img?.height}"), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { imported = null }) { Text(tr("Убрать", "Remove")) }
                 }
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = { create(isBlock, name) }) { Text("Создать") }
-                TextButton(onClick = { picker.launch(arrayOf("image/png")) }) { Text("PNG из файла…") }
+                FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { create(isBlock, name) }) { Text(tr("Создать", "Create")) }
+                TextButton(onClick = { picker.launch(arrayOf("image/png")) }) { Text(tr("PNG из файла…", "PNG from file…")) }
             }
 
             if (existing.isNotEmpty()) {
-                Text("Текстуры проекта", style = MaterialTheme.typography.titleMedium)
+                Text(tr("Текстуры проекта", "Project textures"), style = MaterialTheme.typography.titleMediumEmphasized)
                 existing.forEach { path ->
                     Text(
                         path.removePrefix(prefix),
                         fontFamily = FontFamily.Monospace,
                         fontSize = 13.sp,
                         modifier = Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(MaterialTheme.shapes.small)
                             .background(MaterialTheme.colorScheme.surfaceVariant)
                             .clickable { openExisting(path) }
                             .padding(12.dp),
@@ -564,13 +572,13 @@ private fun TextureWorkspace(
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, "Закрыть") }
+            IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, tr("Закрыть", "Close")) }
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                Text(title, style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 1)
                 Text(
                     "${img.width}×${img.height}" + when {
-                        status != null && status != "Сохранено" -> " · $status"
-                        doc.dirty -> " · не сохранено"
+                        status != null && status != tr("Сохранено", "Saved") -> " · $status"
+                        doc.dirty -> tr(" · не сохранено", " · unsaved")
                         status != null -> " · $status"
                         else -> ""
                     },
@@ -579,31 +587,31 @@ private fun TextureWorkspace(
                     maxLines = 1,
                 )
             }
-            IconButton(onClick = { doc.undo() }, enabled = doc.canUndo) { Icon(Icons.AutoMirrored.Rounded.Undo, "Отменить") }
-            IconButton(onClick = { doc.redo() }, enabled = doc.canRedo) { Icon(Icons.AutoMirrored.Rounded.Redo, "Повторить") }
+            IconButton(onClick = { doc.undo() }, enabled = doc.canUndo) { Icon(Icons.AutoMirrored.Rounded.Undo, tr("Отменить", "Undo")) }
+            IconButton(onClick = { doc.redo() }, enabled = doc.canRedo) { Icon(Icons.AutoMirrored.Rounded.Redo, tr("Повторить", "Redo")) }
             Box {
-                IconButton(onClick = { menuOpen = true }) { Icon(Icons.Rounded.MoreVert, "Ещё") }
+                IconButton(onClick = { menuOpen = true }) { Icon(Icons.Rounded.MoreVert, tr("Ещё", "More")) }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     @Composable
                     fun item(text: String, action: () -> Unit) = DropdownMenuItem(
                         text = { Text(text) },
                         onClick = { menuOpen = false; action() },
                     )
-                    item("Вписать в экран") { fitTick++ }
-                    item("Отразить по горизонтали") { doc.transform(PixelOps::flipH) }
-                    item("Отразить по вертикали") { doc.transform(PixelOps::flipV) }
-                    item("Повернуть на 90°") { doc.transform(PixelOps::rotateCw) }
-                    item("Сдвиг влево (с заворотом)") { doc.transform { PixelOps.shift(it, -1, 0) } }
-                    item("Сдвиг вправо (с заворотом)") { doc.transform { PixelOps.shift(it, 1, 0) } }
-                    item("Сдвиг вверх (с заворотом)") { doc.transform { PixelOps.shift(it, 0, -1) } }
-                    item("Сдвиг вниз (с заворотом)") { doc.transform { PixelOps.shift(it, 0, 1) } }
-                    item("Размер холста…") { showResize = true }
-                    item("Очистить") { doc.transform { PixelImage(it.width, it.height) } }
+                    item(tr("Вписать в экран", "Fit to screen")) { fitTick++ }
+                    item(tr("Отразить по горизонтали", "Flip horizontally")) { doc.transform(PixelOps::flipH) }
+                    item(tr("Отразить по вертикали", "Flip vertically")) { doc.transform(PixelOps::flipV) }
+                    item(tr("Повернуть на 90°", "Rotate 90°")) { doc.transform(PixelOps::rotateCw) }
+                    item(tr("Сдвиг влево (с заворотом)", "Shift left (wrap)")) { doc.transform { PixelOps.shift(it, -1, 0) } }
+                    item(tr("Сдвиг вправо (с заворотом)", "Shift right (wrap)")) { doc.transform { PixelOps.shift(it, 1, 0) } }
+                    item(tr("Сдвиг вверх (с заворотом)", "Shift up (wrap)")) { doc.transform { PixelOps.shift(it, 0, -1) } }
+                    item(tr("Сдвиг вниз (с заворотом)", "Shift down (wrap)")) { doc.transform { PixelOps.shift(it, 0, 1) } }
+                    item(tr("Размер холста…", "Canvas size…")) { showResize = true }
+                    item(tr("Очистить", "Clear")) { doc.transform { PixelImage(it.width, it.height) } }
                 }
             }
-            FilledTonalButton(onClick = onSave) {
+            FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onSave) {
                 Icon(Icons.Rounded.Save, null, Modifier.size(18.dp))
-                Text("  Сохранить")
+                Text(tr("  Сохранить", "  Save"))
             }
         }
 
@@ -631,11 +639,11 @@ private fun TextureWorkspace(
                 listOf(1, 2, 3).forEach { b ->
                     FilterChip(selected = settings.brush == b, onClick = { settings.brush = b }, label = { Text("${b}px") })
                 }
-                FilterChip(selected = settings.mirrorX, onClick = { settings.mirrorX = !settings.mirrorX }, label = { Text("Зеркало ↔") })
-                FilterChip(selected = settings.mirrorY, onClick = { settings.mirrorY = !settings.mirrorY }, label = { Text("Зеркало ↕") })
-                FilterChip(selected = settings.grid, onClick = { settings.grid = !settings.grid }, label = { Text("Сетка") })
-                FilterChip(selected = panel == 1, onClick = { panel = if (panel == 1) 0 else 1 }, label = { Text("Цвет") })
-                FilterChip(selected = panel == 2, onClick = { panel = if (panel == 2) 0 else 2 }, label = { Text("Вид") })
+                FilterChip(selected = settings.mirrorX, onClick = { settings.mirrorX = !settings.mirrorX }, label = { Text(tr("Зеркало ↔", "Mirror ↔")) })
+                FilterChip(selected = settings.mirrorY, onClick = { settings.mirrorY = !settings.mirrorY }, label = { Text(tr("Зеркало ↕", "Mirror ↕")) })
+                FilterChip(selected = settings.grid, onClick = { settings.grid = !settings.grid }, label = { Text(tr("Сетка", "Grid")) })
+                FilterChip(selected = panel == 1, onClick = { panel = if (panel == 1) 0 else 1 }, label = { Text(tr("Цвет", "Color")) })
+                FilterChip(selected = panel == 2, onClick = { panel = if (panel == 2) 0 else 2 }, label = { Text(tr("Вид", "Preview")) })
             }
             Palette(settings = settings, recent = recent)
             when (panel) {
@@ -653,14 +661,14 @@ private fun TextureWorkspace(
         val ok = nw != null && nh != null && nw in 1..PixelImage.MAX_SIDE && nh in 1..PixelImage.MAX_SIDE
         AlertDialog(
             onDismissRequest = { showResize = false },
-            title = { Text("Размер холста") },
+            title = { Text(tr("Размер холста", "Canvas size")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Содержимое не масштабируется: остаётся в левом верхнем углу, лишнее обрезается.", style = MaterialTheme.typography.bodySmall)
+                    Text(tr("Содержимое не масштабируется: остаётся в левом верхнем углу, лишнее обрезается.", "Content isn't scaled: it stays in the top-left corner and the excess is cropped."), style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(w, { w = it.filter(Char::isDigit).take(3) }, label = { Text("Ширина") }, singleLine = true, modifier = Modifier.weight(1f))
+                        OutlinedTextField(w, { w = it.filter(Char::isDigit).take(3) }, label = { Text(tr("Ширина", "Width")) }, singleLine = true, modifier = Modifier.weight(1f))
                         Text("×")
-                        OutlinedTextField(h, { h = it.filter(Char::isDigit).take(3) }, label = { Text("Высота") }, singleLine = true, modifier = Modifier.weight(1f))
+                        OutlinedTextField(h, { h = it.filter(Char::isDigit).take(3) }, label = { Text(tr("Высота", "Height")) }, singleLine = true, modifier = Modifier.weight(1f))
                     }
                     Text(CANVAS_SIZES_NOTE, style = MaterialTheme.typography.bodySmall)
                 }
@@ -673,9 +681,9 @@ private fun TextureWorkspace(
                         doc.transform { PixelOps.resizeCanvas(it, nw ?: it.width, nh ?: it.height) }
                         fitTick++
                     },
-                ) { Text("Применить") }
+                ) { Text(tr("Применить", "Apply")) }
             },
-            dismissButton = { TextButton(onClick = { showResize = false }) { Text("Отмена") } },
+            dismissButton = { TextButton(onClick = { showResize = false }) { Text(tr("Отмена", "Cancel")) } },
         )
     }
 }
@@ -789,13 +797,13 @@ private fun checkerBitmap(w: Int, h: Int): Bitmap {
 private fun Swatch(color: Int, selected: Boolean, size: Int = 30, onClick: () -> Unit) {
     Box(
         Modifier.size(size.dp)
-            .clip(RoundedCornerShape(6.dp))
+            .clip(MaterialTheme.shapes.extraSmall)
             .background(Color(0xFFBDBDBD))
             .background(Color(color))
             .border(
                 width = if (selected) 3.dp else 1.dp,
                 color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                shape = RoundedCornerShape(6.dp),
+                shape = MaterialTheme.shapes.extraSmall,
             )
             .clickable(onClick = onClick),
     )
@@ -828,26 +836,26 @@ private fun rgb(vararg hex: Long) = hex.map { (0xFF000000L or it).toInt() }
 
 private val PALETTE_SETS: List<PaletteSet> = listOf(
     PaletteSet(
-        "Красители",
+        tr("Красители", "Dyes"),
         rgb(0xF9FFFE, 0xF9801D, 0xC74EBD, 0x3AB3DA, 0xFED83D, 0x80C71F, 0xF38BAA, 0x474F52,
             0x9D9D97, 0x169C9C, 0x8932B8, 0x3C44AA, 0x835432, 0x5E7C16, 0xB02E26, 0x1D1D21),
     ),
     PaletteSet(
-        "Камень и земля",
+        tr("Камень и земля", "Stone & dirt"),
         rgb(0x8F8F8F, 0x7F7F7F, 0x6B6B6B, 0x555555, 0x4A4A52, 0x3A3A3F, 0x866043, 0x6E4B33,
             0x59402B, 0xDBCF9F, 0xC9B97B, 0xA89968, 0x8C7B5A, 0x6C6C5A, 0x5B6B4C, 0x3E4A33),
     ),
     PaletteSet(
-        "Дерево",
+        tr("Дерево", "Wood"),
         rgb(0xB8945F, 0xA07F4F, 0x8B6B3F, 0x7B5A33, 0x6B4A2A, 0x4B3219, 0xC8B77A, 0xB5A268,
             0xB88764, 0x9C6F4E, 0xA95D32, 0x8A4B28, 0x5C4426, 0x3F2D17, 0x2C1F10, 0xD9C7A0),
     ),
     PaletteSet(
-        "Пастель",
+        tr("Пастель", "Pastel"),
         rgb(0xFFB3BA, 0xFFDFBA, 0xFFFFBA, 0xBAFFC9, 0xBAE1FF, 0xD5BAFF, 0xFFC8DD, 0xCDB4DB,
             0xA2D2FF, 0xB5EAD7, 0xE2F0CB, 0xFFDAC1, 0xF1E3D3, 0xD9E4DD, 0xE6CCB2, 0xCAD2C5),
     ),
-    PaletteSet("Серые", (0..15).map { i -> val g = i * 17; argb(255, g, g, g) }),
+    PaletteSet(tr("Серые", "Grays"), (0..15).map { i -> val g = i * 17; argb(255, g, g, g) }),
 )
 
 private const val SET_FROM_IMAGE = -1
@@ -896,7 +904,7 @@ private fun Modifier.dragPick(onPick: (Offset, IntSize) -> Unit): Modifier {
     }
 }
 
-private val COLOR_MODES = listOf("Квадрат", "Круг", "RGB", "HSV", "Палитры")
+private val COLOR_MODES = listOf(tr("Квадрат", "Square"), tr("Круг", "Wheel"), "RGB", "HSV", tr("Палитры", "Palettes"))
 
 @Composable
 private fun ColorPanel(settings: ToolSettings, doc: TextureDoc, onColor: (Int) -> Unit) {
@@ -954,7 +962,7 @@ private fun ColorPanel(settings: ToolSettings, doc: TextureDoc, onColor: (Int) -
         when (settings.colorMode) {
             0 -> {
                 Canvas(
-                    Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(8.dp)).dragPick { p, sz ->
+                    Modifier.fillMaxWidth().height(150.dp).clip(MaterialTheme.shapes.extraSmall).dragPick { p, sz ->
                         sat = (p.x / sz.width).coerceIn(0f, 1f)
                         v = 1f - (p.y / sz.height).coerceIn(0f, 1f)
                         emit()
@@ -992,25 +1000,25 @@ private fun ColorPanel(settings: ToolSettings, doc: TextureDoc, onColor: (Int) -
                         drawCircle(Color.White, 9.dp.toPx(), m, style = Stroke(2.5.dp.toPx()))
                     }
                 }
-                LabeledSlider("Яркость", v, 0f..1f) { v = it; emit() }
+                LabeledSlider(tr("Яркость", "Brightness"), v, 0f..1f) { v = it; emit() }
             }
             2 -> {
-                LabeledSlider("Красный  $r", r.toFloat(), 0f..255f) { applyColor(argb(alpha, it.roundToInt(), g, b)) }
-                LabeledSlider("Зелёный  $g", g.toFloat(), 0f..255f) { applyColor(argb(alpha, r, it.roundToInt(), b)) }
-                LabeledSlider("Синий  $b", b.toFloat(), 0f..255f) { applyColor(argb(alpha, r, g, it.roundToInt())) }
+                LabeledSlider(tr("Красный  $r", "Red  $r"), r.toFloat(), 0f..255f) { applyColor(argb(alpha, it.roundToInt(), g, b)) }
+                LabeledSlider(tr("Зелёный  $g", "Green  $g"), g.toFloat(), 0f..255f) { applyColor(argb(alpha, r, it.roundToInt(), b)) }
+                LabeledSlider(tr("Синий  $b", "Blue  $b"), b.toFloat(), 0f..255f) { applyColor(argb(alpha, r, g, it.roundToInt())) }
             }
             3 -> {
-                LabeledSlider("Оттенок", h, 0f..360f) { h = it; emit() }
-                LabeledSlider("Насыщ-ть", sat, 0f..1f) { sat = it; emit() }
-                LabeledSlider("Яркость", v, 0f..1f) { v = it; emit() }
+                LabeledSlider(tr("Оттенок", "Hue"), h, 0f..360f) { h = it; emit() }
+                LabeledSlider(tr("Насыщ-ть", "Saturation"), sat, 0f..1f) { sat = it; emit() }
+                LabeledSlider(tr("Яркость", "Brightness"), v, 0f..1f) { v = it; emit() }
             }
             else -> {
                 val sets = PALETTE_SETS.indices.toList() + listOf(SET_FROM_IMAGE, SET_SAVED)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     sets.forEach { id ->
                         val label = when (id) {
-                            SET_FROM_IMAGE -> "Из текстуры"
-                            SET_SAVED -> "Мои цвета"
+                            SET_FROM_IMAGE -> tr("Из текстуры", "From texture")
+                            SET_SAVED -> tr("Мои цвета", "My colors")
                             else -> PALETTE_SETS[id].name
                         }
                         FilterChip(selected = settings.paletteSet == id, onClick = { settings.paletteSet = id; deleting = false }, label = { Text(label) })
@@ -1023,13 +1031,13 @@ private fun ColorPanel(settings: ToolSettings, doc: TextureDoc, onColor: (Int) -
                 }
                 if (settings.paletteSet == SET_SAVED) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { saved.add(color) }) { Text("+ Добавить текущий") }
-                        FilterChip(selected = deleting, onClick = { deleting = !deleting }, label = { Text("Удалять") })
+                        TextButton(onClick = { saved.add(color) }) { Text(tr("+ Добавить текущий", "+ Add current")) }
+                        FilterChip(selected = deleting, onClick = { deleting = !deleting }, label = { Text(tr("Удалять", "Delete mode")) })
                     }
                 }
                 if (shown.isEmpty()) {
                     Text(
-                        if (settings.paletteSet == SET_SAVED) "Пока пусто: выберите цвет и нажмите «Добавить текущий»" else "В текстуре пока нет цветов",
+                        if (settings.paletteSet == SET_SAVED) tr("Пока пусто: выберите цвет и нажмите «Добавить текущий»", "Nothing yet: pick a color and tap “Add current”") else tr("В текстуре пока нет цветов", "The texture has no colors yet"),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -1045,7 +1053,7 @@ private fun ColorPanel(settings: ToolSettings, doc: TextureDoc, onColor: (Int) -
             }
         }
 
-        LabeledSlider("Прозрачн.  $alpha", a, 0f..255f) { a = it; emit() }
+        LabeledSlider(tr("Прозрачн.  $alpha", "Opacity  $alpha"), a, 0f..255f) { a = it; emit() }
 
         OutlinedTextField(
             value = hex,
@@ -1059,7 +1067,7 @@ private fun ColorPanel(settings: ToolSettings, doc: TextureDoc, onColor: (Int) -
             modifier = Modifier.fillMaxWidth(),
         )
 
-        Text("Оттенки", style = MaterialTheme.typography.labelMedium)
+        Text(tr("Оттенки", "Shades"), style = MaterialTheme.typography.labelMedium)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             (-4..4).forEach { i ->
                 val sh = ((h - i * 4f) % 360f + 360f) % 360f
@@ -1075,7 +1083,7 @@ private fun ColorPanel(settings: ToolSettings, doc: TextureDoc, onColor: (Int) -
 @Composable
 private fun HueBar(h: Float, onHue: (Float) -> Unit) {
     Canvas(
-        Modifier.fillMaxWidth().height(26.dp).clip(RoundedCornerShape(8.dp)).dragPick { p, sz ->
+        Modifier.fillMaxWidth().height(26.dp).clip(MaterialTheme.shapes.extraSmall).dragPick { p, sz ->
             onHue((p.x / sz.width).coerceIn(0f, 1f) * 360f)
         },
     ) {
@@ -1101,9 +1109,9 @@ private fun PreviewPanel(doc: TextureDoc) {
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        PreviewBox("Предмет") { ItemPreview(frame, Modifier.size(110.dp)) }
-        PreviewBox("Блок") { CubePreview(frame, Modifier.size(110.dp)) }
-        PreviewBox("Плитка 3×3") { TilePreview(frame, Modifier.size(110.dp)) }
+        PreviewBox(tr("Предмет", "Item")) { ItemPreview(frame, Modifier.size(110.dp)) }
+        PreviewBox(tr("Блок", "Block")) { CubePreview(frame, Modifier.size(110.dp)) }
+        PreviewBox(tr("Плитка 3×3", "3×3 tile")) { TilePreview(frame, Modifier.size(110.dp)) }
     }
 }
 
@@ -1117,7 +1125,7 @@ private fun PreviewBox(label: String, content: @Composable () -> Unit) {
 
 @Composable
 private fun ItemPreview(frame: Frame, modifier: Modifier) {
-    Canvas(modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFF8B8B8B))) {
+    Canvas(modifier.clip(MaterialTheme.shapes.extraSmall).background(Color(0xFF8B8B8B))) {
         val f = frame
         val scale = size.minDimension * 0.8f / maxOf(f.bmp.width, f.bmp.height)
         val w = (f.bmp.width * scale).roundToInt()
@@ -1133,7 +1141,7 @@ private fun ItemPreview(frame: Frame, modifier: Modifier) {
 
 @Composable
 private fun TilePreview(frame: Frame, modifier: Modifier) {
-    Canvas(modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFF444444))) {
+    Canvas(modifier.clip(MaterialTheme.shapes.extraSmall).background(Color(0xFF444444))) {
         val f = frame
         val n = 3
         val tile = (size.minDimension / n).toInt()
@@ -1145,7 +1153,7 @@ private fun TilePreview(frame: Frame, modifier: Modifier) {
 
 @Composable
 private fun CubePreview(frame: Frame, modifier: Modifier) {
-    Canvas(modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFF6E8FB5))) {
+    Canvas(modifier.clip(MaterialTheme.shapes.extraSmall).background(Color(0xFF6E8FB5))) {
         val f = frame
         val bmp = f.bmp
         val s = size.minDimension * 0.86f

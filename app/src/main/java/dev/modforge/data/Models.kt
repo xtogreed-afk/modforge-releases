@@ -7,7 +7,6 @@ data class VersionMatrix(
     val schema: Int,
     val snapshot: String,
     val loaders: List<LoaderDef>,
-
     val source: String = "snapshot",
     val updatedAt: Long = 0L,
 )
@@ -17,7 +16,6 @@ data class LoaderDef(
     val id: String,
     val name: String,
     val tagline: String,
-
     val metadataFile: String,
     val entries: List<Entry>,
 )
@@ -26,11 +24,8 @@ data class LoaderDef(
 data class Entry(
     val mc: String,
     val java: Int,
-
     val note: String? = null,
-
     val isNew: Boolean = false,
-
     val vars: Map<String, String>,
     val mappings: List<MappingOption> = emptyList(),
 )
@@ -39,15 +34,12 @@ data class Entry(
 data class MappingOption(
     val id: String,
     val name: String,
-
     val snippet: String = "",
 )
 
 @Serializable
 data class TemplateFile(
-
     val from: String,
-
     val to: String,
 )
 
@@ -63,8 +55,6 @@ data class ProjectMeta(
     val loaderName: String,
     val createdAt: Long,
     val fileCount: Int,
-
     val source: String = "builtin",
-
     val notes: List<String> = emptyList(),
 )

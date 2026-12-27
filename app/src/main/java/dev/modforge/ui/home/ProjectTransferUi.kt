@@ -1,5 +1,6 @@
 package dev.modforge.ui.home
 
+import dev.modforge.tr
 import android.content.ActivityNotFoundException
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -24,14 +25,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
-class TransferActions(val import: () -> Unit, val export: (String) -> Unit)
+class TransferActions(val import: () -> Unit, val export: (List<String>) -> Unit)
 
 @Composable
 fun rememberProjectTransfer(repo: Repository, onImported: () -> Unit): TransferActions {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf<String?>(null) }
-    var exportId by rememberSaveable { mutableStateOf<String?>(null) }
+    var exportIds by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
     fun say(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
 
     fun launchWork(title: String, onError: () -> Unit, work: () -> String, after: () -> Unit) {
@@ -42,7 +43,7 @@ fun rememberProjectTransfer(repo: Repository, onImported: () -> Unit): TransferA
                 after()
             } catch (e: Exception) {
                 onError()
-                say("Не получилось: ${e.message ?: e.javaClass.simpleName}")
+                say(tr("Не получилось: ${e.message ?: e.javaClass.simpleName}", "Something went wrong: ${e.message ?: e.javaClass.simpleName}"))
             } finally {
                 busy = null
             }
@@ -50,22 +51,21 @@ fun rememberProjectTransfer(repo: Repository, onImported: () -> Unit): TransferA
     }
 
     val opener = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri != null) launchWork("Импортирую…", {}, {
-            val input = context.contentResolver.openInputStream(uri) ?: throw IOException("не удалось открыть файл")
+        if (uri != null) launchWork(tr("Импортирую…", "Importing…"), {}, {
+            val input = context.contentResolver.openInputStream(uri) ?: throw IOException(tr("не удалось открыть файл", "couldn't open the file"))
             val result = input.use { ProjectTransfer.import(it, repo.projectsRoot, context.cacheDir.parentFile!!) }
-            val done = if (result.added.isEmpty()) emptyList() else listOf("Добавлено: " + result.added.joinToString())
+            val done = if (result.added.isEmpty()) emptyList() else listOf(tr("Добавлено: ", "Added: ") + result.added.joinToString())
             (done + result.skipped).joinToString("\n")
         }, onImported)
     }
     val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri: Uri? ->
-        val id = exportId
-        exportId = null
-        if (uri != null && id != null) launchWork("Экспортирую…", {
-
+        val ids = exportIds
+        exportIds = null
+        if (uri != null && ids != null) launchWork(tr("Экспортирую…", "Exporting…"), {
             runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
         }, {
-            val out = context.contentResolver.openOutputStream(uri) ?: throw IOException("не удалось открыть файл")
-            "Сохранено файлов: " + out.use { ProjectTransfer.export(repo.projectDir(id), it) }
+            val out = context.contentResolver.openOutputStream(uri) ?: throw IOException(tr("не удалось открыть файл", "couldn't open the file"))
+            tr("Сохранено файлов: ", "Files saved: ") + out.use { ProjectTransfer.export(ids.map(repo::projectDir), it) }
         }, {})
     }
 
@@ -77,11 +77,14 @@ fun rememberProjectTransfer(repo: Repository, onImported: () -> Unit): TransferA
         try {
             open()
         } catch (e: ActivityNotFoundException) {
-            say("В системе нет окна выбора файлов")
+            say(tr("В системе нет окна выбора файлов", "No file picker available on this system"))
         }
     }
     return TransferActions(
         import = { pick { opener.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) } },
-        export = { id -> exportId = id; pick { saver.launch("$id.zip") } },
+        export = { ids ->
+            exportIds = ArrayList(ids)
+            pick { saver.launch(if (ids.size == 1) "${ids[0]}.zip" else "modforge-projects.zip") }
+        },
     )
 }

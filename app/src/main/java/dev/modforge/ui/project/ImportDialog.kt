@@ -1,5 +1,10 @@
 package dev.modforge.ui.project
 
+import dev.modforge.ui.components.MfDraft
+import dev.modforge.ui.components.MfSheet
+import dev.modforge.ui.components.MfBottomAction
+import androidx.compose.material3.ButtonDefaults
+import dev.modforge.tr
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -11,7 +16,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalButton
@@ -34,8 +38,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import dev.modforge.generator.ImportKind
 import dev.modforge.generator.LangKind
 import dev.modforge.generator.LangRequest
@@ -93,15 +95,15 @@ fun ImportDialog(
                 if (ext == "png" && kind.ext == "json") kind = ImportKind.BLOCK_TEXTURE
                 if (ext == "json" && kind.ext == "png") kind = ImportKind.BLOCK_MODEL
             } catch (e: Exception) {
-                error = "Не удалось прочитать файл: ${e.message ?: e.javaClass.simpleName}"
+                error = tr("Не удалось прочитать файл: ${e.message ?: e.javaClass.simpleName}", "Couldn't read the file: ${e.message ?: e.javaClass.simpleName}")
             }
         }
     }
 
     val data = bytes
     val problem = when {
-        data == null -> "Выберите файл"
-        name.isEmpty() -> "Укажите имя (a-z, 0-9, _)"
+        data == null -> tr("Выберите файл", "Choose a file")
+        name.isEmpty() -> tr("Укажите имя (a-z, 0-9, _)", "Enter a name (a-z, 0-9, _)")
         ModelWriter.checkName(name) != null -> ModelWriter.checkName(name)
         else -> ModelImport.check(kind, data)
     }
@@ -125,13 +127,12 @@ fun ImportDialog(
         ?.let { ModelImport.textureRefs(it.toString(Charsets.UTF_8), modId) } ?: emptyList()
     val prefix = "src/main/resources/assets/$modId/"
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        ToolSurface(onDismiss) {
+    MfSheet(tr("Импорт модели или текстуры", "Import model or texture"), onDismiss, subtitle = tr("Файлы из памяти телефона", "Files from your phone")) {
+            MfDraft(kind, bytes, picked, name, wrap, en, ru)
             Column(
-                Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text("Импорт модели или текстуры", style = MaterialTheme.typography.titleLarge)
 
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ImportKind.values().forEach { k ->
@@ -139,15 +140,15 @@ fun ImportDialog(
                     }
                 }
 
-                FilledTonalButton(onClick = { picker.launch(arrayOf("*/*")) }) { Text(if (picked.isEmpty()) "Выбрать файл" else "Выбрать другой") }
+                FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { picker.launch(arrayOf("*/*")) }) { Text(if (picked.isEmpty()) tr("Выбрать файл", "Choose file") else tr("Выбрать другой", "Choose another")) }
                 if (picked.isNotEmpty() && data != null) {
-                    Text("$picked, ${data.size / 1024 + 1} КБ", style = MaterialTheme.typography.bodySmall)
+                    Text(tr("$picked, ${data.size / 1024 + 1} КБ", "$picked, ${data.size / 1024 + 1} KB"), style = MaterialTheme.typography.bodySmall)
                 }
 
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it; error = null },
-                    label = { Text("Имя в проекте (id без namespace)") },
+                    label = { Text(tr("Имя в проекте (id без namespace)", "Name in project (id without namespace)")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -158,7 +159,7 @@ fun ImportDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Checkbox(checked = wrap, onCheckedChange = { wrap = it })
-                        Text("Создать blockstate и модель предмета", style = MaterialTheme.typography.bodyMedium)
+                        Text(tr("Создать blockstate и модель предмета", "Create blockstate and item model"), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
 
@@ -167,32 +168,32 @@ fun ImportDialog(
                 }
 
                 if (files.isNotEmpty()) {
-                    Text("Будут созданы", style = MaterialTheme.typography.labelLarge)
+                    Text(tr("Будут созданы", "Will be created"), style = MaterialTheme.typography.labelLarge)
                     Text(
                         files.joinToString("\n") { it.path.removePrefix(prefix) },
                         fontFamily = FontFamily.Monospace,
                         fontSize = 12.sp,
                         lineHeight = 16.sp,
                         modifier = Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(MaterialTheme.shapes.small)
                             .background(MaterialTheme.colorScheme.surfaceVariant)
                             .padding(10.dp),
                     )
                 }
                 if (refs.isNotEmpty()) {
-                    Text("Текстуры из модели", style = MaterialTheme.typography.labelLarge)
+                    Text(tr("Текстуры из модели", "Textures used by the model"), style = MaterialTheme.typography.labelLarge)
                     Text(
-                        refs.joinToString("\n") { (if (fileExists(it)) "есть  " else "нет   ") + it.removePrefix(prefix) },
+                        refs.joinToString("\n") { (if (fileExists(it)) tr("есть  ", "yes   ") else tr("нет   ", "no    ")) + it.removePrefix(prefix) },
                         fontFamily = FontFamily.Monospace,
                         fontSize = 12.sp,
                         lineHeight = 16.sp,
                         modifier = Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(MaterialTheme.shapes.small)
                             .background(MaterialTheme.colorScheme.surfaceVariant)
                             .padding(10.dp),
                     )
                     Text(
-                        "Для строк «нет» импортируйте PNG с тем же именем. Имя файла должно совпасть с путём в модели.",
+                        tr("Для строк «нет» импортируйте PNG с тем же именем. Имя файла должно совпасть с путём в модели.", "For rows marked “no”, import a PNG with the same name. The file name must match the path in the model."),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -202,17 +203,10 @@ fun ImportDialog(
                     Text(shown, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
 
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text("Отмена") }
-                    TextButton(
-                        enabled = ready,
-                        onClick = {
+                MfBottomAction(tr("Добавить", "Add"), enabled = ready) {
                             val clash = files.firstOrNull { fileExists(it.path) }
-                            error = if (clash != null) "Уже есть: ${clash.path.removePrefix(prefix)}" else onCreate(files, if (isModel && (en.isNotBlank() || ru.isNotBlank())) langRequest else null)
-                        },
-                    ) { Text("Добавить") }
-                }
+                            error = if (clash != null) tr("Уже есть: ${clash.path.removePrefix(prefix)}", "Already exists: ${clash.path.removePrefix(prefix)}") else onCreate(files, if (isModel && (en.isNotBlank() || ru.isNotBlank())) langRequest else null)
+                        }
             }
-        }
     }
 }

@@ -1,17 +1,18 @@
 package dev.modforge.ui.project
 
+import dev.modforge.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -62,11 +63,8 @@ class FindState {
     var caseSensitive by mutableStateOf(false)
     var wholeWord by mutableStateOf(false)
     var regex by mutableStateOf(false)
-
     var current by mutableIntStateOf(-1)
-
     var focusTick by mutableIntStateOf(0)
-
     var wantFocus = false
 
     val options: SearchOptions get() = SearchOptions(caseSensitive, wholeWord, regex)
@@ -104,7 +102,7 @@ internal fun stepMatch(doc: DocState, find: FindState, found: Found, forward: Bo
 }
 
 internal fun replaceCurrent(doc: DocState, find: FindState, onMessage: (String) -> Unit) {
-    if (doc.readOnly) { onMessage("Файл открыт только для просмотра"); return }
+    if (doc.readOnly) { onMessage(tr("Файл открыт только для просмотра", "This file is read-only")); return }
     val re = Searcher.compile(find.query, find.options).regex ?: return
     Searcher.checkReplacement(re, find.replacement, find.regex)?.let { onMessage(it); return }
     val text = doc.tfv.text
@@ -116,7 +114,7 @@ internal fun replaceCurrent(doc: DocState, find: FindState, onMessage: (String) 
     val e = try {
         Searcher.replaceOne(text, find.current, re, find.replacement, find.regex)
     } catch (x: IllegalArgumentException) {
-        onMessage(x.message ?: "Не удалось заменить")
+        onMessage(x.message ?: tr("Не удалось заменить", "Couldn't replace"))
         return
     }
     if (e == null) return
@@ -132,15 +130,15 @@ internal fun replaceCurrent(doc: DocState, find: FindState, onMessage: (String) 
 }
 
 internal fun replaceAllInDoc(doc: DocState, find: FindState, onMessage: (String) -> Unit) {
-    if (doc.readOnly) { onMessage("Файл открыт только для просмотра"); return }
+    if (doc.readOnly) { onMessage(tr("Файл открыт только для просмотра", "This file is read-only")); return }
     val re = Searcher.compile(find.query, find.options).regex ?: return
     val r = Searcher.replaceAll(doc.tfv.text, re, find.replacement, find.regex)
     if (r.error != null) { onMessage(r.error); return }
-    if (r.count == 0) { onMessage("Совпадений нет"); return }
+    if (r.count == 0) { onMessage(tr("Совпадений нет", "No matches")); return }
     val cursor = doc.tfv.selection.min.coerceAtMost(r.text.length)
     doc.edit(TextFieldValue(r.text, TextRange(cursor)), newStep = true)
     find.current = -1
-    onMessage("Заменено: ${r.count}")
+    onMessage(tr("Заменено: ${r.count}", "Replaced: ${r.count}"))
 }
 
 @Composable
@@ -150,6 +148,7 @@ internal fun FindBar(
     found: Found,
     error: String?,
     onMessage: (String) -> Unit,
+    onProjectSearch: () -> Unit,
 ) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(find.focusTick) {
@@ -171,10 +170,10 @@ internal fun FindBar(
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 4.dp, vertical = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { find.showReplace = !find.showReplace }, modifier = Modifier.size(36.dp)) {
-                Icon(if (find.showReplace) Icons.Rounded.ExpandMore else Icons.Rounded.ChevronRight, "Замена")
+                Icon(if (find.showReplace) Icons.Rounded.ExpandMore else Icons.Rounded.ChevronRight, tr("Замена", "Replace"))
             }
             CompactField(
-                value = find.query, onValueChange = { find.query = it }, hint = "Найти",
+                value = find.query, onValueChange = { find.query = it }, hint = tr("Найти", "Find"),
                 modifier = Modifier.weight(1f), isError = error != null, focus = focus,
                 imeAction = ImeAction.Search, onAction = { stepMatch(doc, find, found, forward = true) },
             )
@@ -184,13 +183,13 @@ internal fun FindBar(
                 modifier = Modifier.padding(horizontal = 6.dp).widthIn(min = 28.dp),
             )
             IconButton(onClick = { stepMatch(doc, find, found, forward = false) }, enabled = !none, modifier = Modifier.size(36.dp)) {
-                Icon(Icons.Rounded.KeyboardArrowUp, "Предыдущее")
+                Icon(Icons.Rounded.KeyboardArrowUp, tr("Предыдущее", "Previous"))
             }
             IconButton(onClick = { stepMatch(doc, find, found, forward = true) }, enabled = !none, modifier = Modifier.size(36.dp)) {
-                Icon(Icons.Rounded.KeyboardArrowDown, "Следующее")
+                Icon(Icons.Rounded.KeyboardArrowDown, tr("Следующее", "Next"))
             }
             IconButton(onClick = { find.open = false }, modifier = Modifier.size(36.dp)) {
-                Icon(Icons.Rounded.Close, "Закрыть поиск")
+                Icon(Icons.Rounded.Close, tr("Закрыть поиск", "Close search"))
             }
         }
         Row(
@@ -199,8 +198,10 @@ internal fun FindBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             FilterChip(selected = find.caseSensitive, onClick = { find.caseSensitive = !find.caseSensitive }, label = { Text("Aa") })
-            FilterChip(selected = find.wholeWord, onClick = { find.wholeWord = !find.wholeWord }, label = { Text("Слово") })
+            FilterChip(selected = find.wholeWord, onClick = { find.wholeWord = !find.wholeWord }, label = { Text(tr("Слово", "Word")) })
             FilterChip(selected = find.regex, onClick = { find.regex = !find.regex }, label = { Text(".*") })
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = { find.open = false; onProjectSearch() }) { Text(tr("В проекте", "In project")) }
         }
         if (error != null) {
             Text(
@@ -211,12 +212,12 @@ internal fun FindBar(
         if (find.showReplace) {
             Row(Modifier.padding(start = 40.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 CompactField(
-                    value = find.replacement, onValueChange = { find.replacement = it }, hint = "Заменить на",
+                    value = find.replacement, onValueChange = { find.replacement = it }, hint = tr("Заменить на", "Replace with"),
                     modifier = Modifier.weight(1f), imeAction = ImeAction.Done,
                     onAction = { replaceCurrent(doc, find, onMessage) },
                 )
-                TextButton(onClick = { replaceCurrent(doc, find, onMessage) }, enabled = !none) { Text("Заменить") }
-                TextButton(onClick = { replaceAllInDoc(doc, find, onMessage) }, enabled = !none) { Text("Все") }
+                TextButton(onClick = { replaceCurrent(doc, find, onMessage) }, enabled = !none) { Text(tr("Заменить", "Replace")) }
+                TextButton(onClick = { replaceAllInDoc(doc, find, onMessage) }, enabled = !none) { Text(tr("Все", "All")) }
             }
         }
     }
@@ -233,7 +234,7 @@ internal fun CompactField(
     imeAction: ImeAction = ImeAction.Search,
     onAction: () -> Unit = {},
 ) {
-    val shape = RoundedCornerShape(10.dp)
+    val shape = MaterialTheme.shapes.small
     Box(
         modifier
             .heightIn(min = 40.dp)

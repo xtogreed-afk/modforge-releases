@@ -1,5 +1,6 @@
 package dev.modforge.support
 
+import dev.modforge.tr
 import java.util.Base64
 
 object SupportKey {
@@ -12,11 +13,11 @@ object SupportKey {
     }
 
     enum class Reason(val text: String) {
-        Format("Это не похоже на ключ. Скопируйте сообщение от бота целиком"),
-        Signature("Подпись не сходится: ключ повреждён или выдан не для этого приложения"),
-        OtherDevice("Ключ выдан на другой код. Введите свой код восстановления"),
-        Expired("Срок этого ключа уже истёк"),
-        NotConfigured("Публичный ключ в приложении не задан"),
+        Format(tr("Это не похоже на ключ. Скопируйте сообщение от бота целиком", "That doesn't look like a key. Copy the bot's whole message")),
+        Signature(tr("Подпись не сходится: ключ повреждён или выдан не для этого приложения", "Signature mismatch: the key is damaged or wasn't issued for this app")),
+        OtherDevice(tr("Ключ выдан на другой код. Введите свой код восстановления", "This key was issued for a different code. Enter your recovery code")),
+        Expired(tr("Срок этого ключа уже истёк", "This key has already expired")),
+        NotConfigured(tr("Публичный ключ в приложении не задан", "No public key is set in the app")),
     }
 
     private val TOKEN = Regex("MFK1\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+")

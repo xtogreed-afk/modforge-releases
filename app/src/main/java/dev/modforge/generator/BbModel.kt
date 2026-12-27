@@ -1,5 +1,6 @@
 package dev.modforge.generator
 
+import dev.modforge.tr
 import kotlinx.serialization.json.*
 import java.util.Base64
 
@@ -11,7 +12,6 @@ data class BbCube(
 data class BbBone(val name: String, val origin: List<Float>, val rotation: List<Float>, val cubes: List<BbCube>, val children: List<BbBone>)
 
 class BbModel(val texWidth: Int, val texHeight: Int, val bones: List<BbBone>, val texture: ByteArray?) {
-
     fun size(): Pair<Float, Float> {
         val cubes = ArrayList<BbCube>()
         fun walk(b: BbBone) { cubes += b.cubes; b.children.forEach(::walk) }
@@ -28,21 +28,21 @@ class BbModel(val texWidth: Int, val texHeight: Int, val bones: List<BbBone>, va
 
         fun parse(text: String): BbModel {
             val root = runCatching { kotlinx.serialization.json.Json.parseToJsonElement(text).jsonObject }.getOrNull()
-                ?: fail("Это не файл .bbmodel")
+                ?: fail(tr("Это не файл .bbmodel", "This is not a .bbmodel file"))
             val res = root["resolution"] as? JsonObject
             val w = (res?.get("width") as? JsonPrimitive)?.intOrNull ?: 64
             val h = (res?.get("height") as? JsonPrimitive)?.intOrNull ?: 64
-            require(w in 1..4096 && h in 1..4096) { "Странный размер текстуры ${w}x$h" }
+            require(w in 1..4096 && h in 1..4096) { tr("Странный размер текстуры ${w}x$h", "Unusual texture size ${w}x$h") }
             val meta = root["meta"] as? JsonObject
             val boxProject = (meta?.get("box_uv") as? JsonPrimitive)?.booleanOrNull ?: false
 
             val cubes = HashMap<String, BbCube>()
             for (e in root.array("elements")) {
                 val o = e as? JsonObject ?: continue
-                if ((o.str("type") ?: "cube") != "cube") fail("Поддерживаются только кубы (в модели есть ${o.str("type")})")
+                if ((o.str("type") ?: "cube") != "cube") fail(tr("Поддерживаются только кубы (в модели есть ${o.str("type")})", "Only cubes are supported (the model has ${o.str("type")})"))
                 if ((o["export"] as? JsonPrimitive)?.booleanOrNull == false) continue
                 val box = (o["box_uv"] as? JsonPrimitive)?.booleanOrNull ?: boxProject
-                if (!box) fail("Нужна развёртка Box UV. В Blockbench: File → Convert Project → Modded Entity")
+                if (!box) fail(tr("Нужна развёртка Box UV. В Blockbench: File → Convert Project → Modded Entity", "Box UV layout required. In Blockbench: File → Convert Project → Modded Entity"))
                 val uv = (o["uv_offset"] as? JsonArray)?.map { it.jsonPrimitive.float } ?: listOf(0f, 0f)
                 val id = o.str("uuid") ?: continue
                 cubes[id] = BbCube(
@@ -51,14 +51,14 @@ class BbModel(val texWidth: Int, val texHeight: Int, val bones: List<BbBone>, va
                     (o["mirror_uv"] as? JsonPrimitive)?.booleanOrNull ?: false,
                 )
             }
-            if (cubes.isEmpty()) fail("В модели нет кубов")
-            if (cubes.size > MAX_CUBES) fail("Слишком много кубов (${cubes.size}), предел $MAX_CUBES")
+            if (cubes.isEmpty()) fail(tr("В модели нет кубов", "The model has no cubes"))
+            if (cubes.size > MAX_CUBES) fail(tr("Слишком много кубов (${cubes.size}), предел $MAX_CUBES", "Too many cubes (${cubes.size}), limit is $MAX_CUBES"))
 
             val groups = root.array("groups").mapNotNull { it as? JsonObject }.associateBy { it.str("uuid") }
             val used = HashSet<String>()
 
             fun bone(node: JsonObject, depth: Int): BbBone {
-                if (depth > MAX_DEPTH) fail("Слишком глубокая вложенность групп")
+                if (depth > MAX_DEPTH) fail(tr("Слишком глубокая вложенность групп", "Too deeply nested groups"))
                 val info = groups[node.str("uuid")]?.let { JsonObject(it + node) } ?: node
                 val own = ArrayList<BbCube>()
                 val kids = ArrayList<BbBone>()

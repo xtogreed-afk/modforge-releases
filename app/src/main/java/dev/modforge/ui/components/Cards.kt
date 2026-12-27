@@ -1,6 +1,5 @@
 package dev.modforge.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,14 +22,11 @@ import androidx.compose.ui.unit.dp
 import dev.modforge.ui.theme.Spacing
 
 @Composable
-fun cardBorder() = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))
-
-@Composable
 fun ActionCard(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(
-        onClick = onClick, shape = MaterialTheme.shapes.extraLarge, color = colors.surfaceContainerLow,
-        border = cardBorder(), modifier = Modifier.fillMaxWidth(),
+        onClick = onClick, shape = MaterialTheme.shapes.extraLarge, color = colors.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Row(Modifier.padding(Spacing.l), verticalAlignment = Alignment.CenterVertically) {
             Surface(shape = MaterialTheme.shapes.large, color = colors.primary) {
@@ -49,7 +45,7 @@ fun ActionCard(icon: ImageVector, title: String, subtitle: String, onClick: () -
 @Composable
 fun SectionHeader(title: String, count: Int? = null) {
     Row(Modifier.fillMaxWidth().padding(top = Spacing.s), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, style = MaterialTheme.typography.titleLarge)
+        Text(title, style = MaterialTheme.typography.titleLargeEmphasized)
         if (count != null) {
             Spacer(Modifier.width(Spacing.s))
             Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.primaryContainer) {
@@ -70,7 +66,7 @@ fun EmptyState(icon: ImageVector, title: String, text: String) {
             size = 96.dp, shape = Badges.cookie(),
         )
         Spacer(Modifier.padding(Spacing.s))
-        Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+        Text(title, style = MaterialTheme.typography.titleLargeEmphasized, textAlign = TextAlign.Center)
         Text(
             text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,

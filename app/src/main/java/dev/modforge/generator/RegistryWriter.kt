@@ -1,10 +1,11 @@
 package dev.modforge.generator
 
+import dev.modforge.tr
 import dev.modforge.data.Mc
 
 enum class RegKind(val label: String, val className: String) {
-    BLOCK("Блок", "ModBlocks"),
-    ITEM("Предмет", "ModItems"),
+    BLOCK(tr("Блок", "Block"), "ModBlocks"),
+    ITEM(tr("Предмет", "Item"), "ModItems"),
 }
 
 enum class BlockClass { PLAIN, SLAB, STAIRS }
@@ -18,11 +19,9 @@ data class RegDraft(
     val resistance: Float = 6.0f,
     val requiresTool: Boolean = false,
     val light: Int = 0,
-
     val blockItem: Boolean = true,
     val maxStack: Int = 64,
     val blockClass: BlockClass = BlockClass.PLAIN,
-
     val baseBlock: String = "",
     val food: FoodSpec? = null,
 )
@@ -53,24 +52,24 @@ object RegistryWriter {
     }
 
     fun checkName(name: String): String? =
-        if (NAME.matches(name)) null else "Имя: a-z, 0-9, _; начинается с буквы (до 64 символов)"
+        if (NAME.matches(name)) null else tr("Имя: a-z, 0-9, _; начинается с буквы (до 64 символов)", "Name: a-z, 0-9, _; starts with a letter (up to 64 characters)")
 
     fun validate(d: RegDraft): String? {
         checkName(d.name)?.let { return it }
         if (d.kind == RegKind.BLOCK) {
-            if (d.hardness !in 0f..1000f) return "Прочность от 0 до 1000"
-            if (d.resistance !in 0f..3600000f) return "Взрывоустойчивость от 0 до 3600000"
-            if (d.light !in 0..15) return "Свет от 0 до 15"
+            if (d.hardness !in 0f..1000f) return tr("Прочность от 0 до 1000", "Hardness must be 0 to 1000")
+            if (d.resistance !in 0f..3600000f) return tr("Взрывоустойчивость от 0 до 3600000", "Blast resistance must be 0 to 3600000")
+            if (d.light !in 0..15) return tr("Свет от 0 до 15", "Light must be 0 to 15")
             if (d.blockClass == BlockClass.STAIRS) {
-                RecipeWriter.checkId(d.baseBlock, allowTag = false)?.let { return "Основа лестницы: $it" }
+                RecipeWriter.checkId(d.baseBlock, allowTag = false)?.let { return tr("Основа лестницы: $it", "Stairs base: $it") }
                 val path = RecipeWriter.normalize(d.baseBlock).substringAfter(':')
-                if (!Regex("^[a-z0-9_]+$").matches(path)) return "Основа лестницы: имя блока без «/» и точек"
+                if (!Regex("^[a-z0-9_]+$").matches(path)) return tr("Основа лестницы: имя блока без «/» и точек", "Stairs base: block name without “/” or dots")
             }
         } else {
-            if (d.maxStack !in 1..64) return "Размер стопки от 1 до 64"
+            if (d.maxStack !in 1..64) return tr("Размер стопки от 1 до 64", "Stack size must be 1 to 64")
             d.food?.let {
-                if (it.nutrition !in 0..20) return "Сытность от 0 до 20"
-                if (!(it.saturation in 0f..10f)) return "Насыщение от 0 до 10"
+                if (it.nutrition !in 0..20) return tr("Сытность от 0 до 20", "Nutrition must be 0 to 20")
+                if (!(it.saturation in 0f..10f)) return tr("Насыщение от 0 до 10", "Saturation must be 0 to 10")
             }
         }
         return null
@@ -171,7 +170,7 @@ ${if (v1212) "        settings = settings.registryKey(RegistryKey.of(RegistryKey
     }
 """
                 head + imports(imp) + "\n\n" + cdecl + "    private $cls() {\n    }\n\n" + marks.trimEnd('\n') + "\n" +
-                    body + "\n    /** Вызывается из главного класса: загружает этот класс и выполняет регистрации. */\n" +
+                    body + tr("\n    /** Вызывается из главного класса: загружает этот класс и выполняет регистрации. */\n", "\n    /** Called from the main class: loads this class and performs registrations. */\n") +
                     "    public static void init() {\n    }\n" + tail
             }
 
@@ -201,7 +200,7 @@ ${if (v1212) "        props = props.setId(ResourceKey.create(Registries.ITEM, id
     }
 """
                 head + imports(imp) + "\n\n" + cdecl + "    private $cls() {\n    }\n\n" + marks.trimEnd('\n') + "\n" +
-                    body + "\n    /** Вызывается из главного класса: загружает этот класс и выполняет регистрации. */\n" +
+                    body + tr("\n    /** Вызывается из главного класса: загружает этот класс и выполняет регистрации. */\n", "\n    /** Called from the main class: loads this class and performs registrations. */\n") +
                     "    public static void init() {\n    }\n" + tail
             }
 
@@ -226,7 +225,7 @@ ${if (v1212) "        props = props.setId(ResourceKey.create(Registries.ITEM, id
                 val idHelper = if (v1212) "    private static $rl id(String name) {\n        return $rl.fromNamespaceAndPath(NS, name);\n    }\n\n" else ""
                 val reg = if (isBlock) "        BLOCKS.register(bus);\n        BLOCK_ITEMS.register(bus);\n" else "        ITEMS.register(bus);\n"
                 head + imports(imp) + "\n\n" + cdecl + regs + "    private $cls() {\n    }\n\n" + marks + idHelper +
-                    "    /** Вызывается из главного класса: подключает регистры к шине мода. */\n" +
+                    tr("    /** Вызывается из главного класса: подключает регистры к шине мода. */\n", "    /** Called from the main class: attaches the registers to the mod bus. */\n") +
                     "    public static void register($busType bus) {\n$reg    }\n" + tail
             }
 
@@ -249,7 +248,7 @@ ${if (v1212) "        props = props.setId(ResourceKey.create(Registries.ITEM, id
                 }
                 val reg = if (isBlock) "        BLOCKS.register(bus);\n        BLOCK_ITEMS.register(bus);\n" else "        ITEMS.register(bus);\n"
                 head + imports(imp) + "\n\n" + cdecl + regs + "    private $cls() {\n    }\n\n" + marks +
-                    "    /** Вызывается из главного класса: подключает регистры к шине мода. */\n" +
+                    tr("    /** Вызывается из главного класса: подключает регистры к шине мода. */\n", "    /** Called from the main class: attaches the registers to the mod bus. */\n") +
                     "    public static void register(IEventBus bus) {\n$reg    }\n" + tail
             }
         }
@@ -283,11 +282,11 @@ ${if (v1212) "        props = props.setId(ResourceKey.create(Registries.ITEM, id
     private fun factory(c: RegContext, st: Style, d: RegDraft): String =
         "s -> " + newBlock(c, st, d, "s")
 
-    private const val FACTORY_ANCHOR = "    /** Вызывается из главного класса"
+    private val FACTORY_ANCHORS = listOf("    /** Вызывается из главного класса", "    /** Called from the main class: attaches the registers to the mod bus. */\n")
 
     private fun withFactoryHelper(src: String, c: RegContext): String? {
         if ("java.util.function.Function<" in src) return src
-        val at = src.indexOf(FACTORY_ANCHOR)
+        val at = FACTORY_ANCHORS.map { src.indexOf(it) }.firstOrNull { it >= 0 } ?: -1
         if (at < 0) return null
         val st = style(c)
         val (v121, v1212) = ver(c)
@@ -340,7 +339,6 @@ ${if (v1212) "        props = props.setId(ResourceKey.create(Registries.ITEM, id
                         if (d.blockItem) "    public static final RegistryObject<Item> ${k}_ITEM = BLOCK_ITEMS.register(\"$n\",\n            () -> new BlockItem($k.get(), $ip));\n" else ""
                 }
                 Style.NEOFORGE -> if (v1212) {
-
                     val p = "$props.setId(ResourceKey.create(Registries.BLOCK, id))"
                     tag + "    public static final DeferredBlock<Block> $k = BLOCKS.register(\"$n\",\n            id -> ${newBlock(c, st, d, p)});\n" +
                         if (d.blockItem) "    public static final DeferredItem<BlockItem> ${k}_ITEM = BLOCK_ITEMS.register(\"$n\",\n            id -> new BlockItem($k.get(), new Item.Properties().setId(ResourceKey.create(Registries.ITEM, id)).useBlockDescriptionPrefix()));\n" else ""
@@ -384,7 +382,7 @@ ${if (v1212) "        props = props.setId(ResourceKey.create(Registries.ITEM, id
         val st = style(c)
         val needle = if (st == Style.YARN || st == Style.MOJANG) "$regClass.init(" else "$regClass.register("
         if (needle in src) return null to null
-        fun manual(line: String) = null to "Не нашёл, куда вставить вызов. Добавьте в $mainClass вручную: $line"
+        fun manual(line: String) = null to tr("Не нашёл, куда вставить вызов. Добавьте в $mainClass вручную: $line", "Couldn't find where to insert the call. Add it to $mainClass manually: $line")
         val cls = Regex.escape(mainClass)
         return when (st) {
             Style.YARN, Style.MOJANG -> {
@@ -393,7 +391,6 @@ ${if (v1212) "        props = props.setId(ResourceKey.create(Registries.ITEM, id
             }
             Style.FORGE -> {
                 val bus = if (busGroups(c)) "getModBusGroup()" else "getModEventBus()"
-
                 val m = Regex("""public\s+$cls\s*\(\s*(?:(?:final\s+)?FMLJavaModLoadingContext\s+(\w+))?\s*\)\s*\{""").find(src)
                 val name = m?.groupValues?.get(1).orEmpty()
                 val call = "$regClass.register(${name.ifEmpty { "FMLJavaModLoadingContext.get()" }}.$bus);"
@@ -418,20 +415,20 @@ ${if (v1212) "        props = props.setId(ResourceKey.create(Registries.ITEM, id
         regSrc: String?,
         otherSrc: String?,
     ): RegResult {
-        require(supports(c.loaderId)) { "Загрузчик ${c.loaderId} не поддержан" }
+        require(supports(c.loaderId)) { tr("Загрузчик ${c.loaderId} не поддержан", "Loader ${c.loaderId} is not supported") }
         validate(d)?.let { throw IllegalArgumentException(it) }
         val pkg = PACKAGE.find(mainSrc)?.groupValues?.get(1)
-            ?: throw IllegalArgumentException("В главном классе нет строки package")
+            ?: throw IllegalArgumentException(tr("В главном классе нет строки package", "The main class has no package line"))
 
         val marker = "// modforge:${d.name}\n"
         for (s in listOfNotNull(regSrc, otherSrc)) {
-            if (marker in s.replace("\r\n", "\n")) throw IllegalArgumentException("«${d.name}» уже зарегистрирован")
+            if (marker in s.replace("\r\n", "\n")) throw IllegalArgumentException(tr("«${d.name}» уже зарегистрирован", "“${d.name}” is already registered"))
         }
         val consts = mutableListOf(d.name.uppercase())
         if (d.kind == RegKind.BLOCK && d.blockItem) consts += d.name.uppercase() + "_ITEM"
         if (regSrc != null) {
             consts.firstOrNull { Regex("""\b$it\b""").containsMatchIn(regSrc) }
-                ?.let { throw IllegalArgumentException("Константа $it уже есть в ${d.kind.className}.java") }
+                ?.let { throw IllegalArgumentException(tr("Константа $it уже есть в ${d.kind.className}.java", "Constant $it already exists in ${d.kind.className}.java")) }
         }
 
         val cls = d.kind.className
@@ -441,18 +438,18 @@ ${if (v1212) "        props = props.setId(ResourceKey.create(Registries.ITEM, id
             val ns = bn.substringBefore(':')
             val bp = bn.substringAfter(':')
             if (ns != "minecraft" && ns != c.modId) {
-                throw IllegalArgumentException("Основа лестницы: только блок игры (minecraft:...) или блок этого мода")
+                throw IllegalArgumentException(tr("Основа лестницы: только блок игры (minecraft:...) или блок этого мода", "Stairs base: only a game block (minecraft:...) or a block from this mod"))
             }
             if (ns == c.modId && "// modforge:$bp\n" !in base.replace("\r\n", "\n")) {
-                throw IllegalArgumentException("Блок-основа «$bp» не зарегистрирован в $cls.java: сначала зарегистрируйте его")
+                throw IllegalArgumentException(tr("Блок-основа «$bp» не зарегистрирован в $cls.java: сначала зарегистрируйте его", "Base block “$bp” is not registered in $cls.java: register it first"))
             }
         }
         if (d.kind == RegKind.BLOCK && d.blockClass != BlockClass.PLAIN && style(c).let { it == Style.YARN || it == Style.MOJANG }) {
             base = withFactoryHelper(base, c)
-                ?: throw IllegalArgumentException("В $cls.java не найдено место для вспомогательного метода register(...). Удалите файл, чтобы создать заново")
+                ?: throw IllegalArgumentException(tr("В $cls.java не найдено место для вспомогательного метода register(...). Удалите файл, чтобы создать заново", "No place for the register(...) helper method in $cls.java. Delete the file to recreate it"))
         }
         val src = insertEntry(base, entry(c, d))
-            ?: throw IllegalArgumentException("В $cls.java нет строки $END. Верните её или удалите файл, чтобы создать заново")
+            ?: throw IllegalArgumentException(tr("В $cls.java нет строки $END. Верните её или удалите файл, чтобы создать заново", "$cls.java has no $END line. Restore it or delete the file to recreate it"))
         val (newMain, note) = patchMain(mainSrc, c, mainClass, cls)
         return RegResult(cls, src, newMain, listOfNotNull(note))
     }

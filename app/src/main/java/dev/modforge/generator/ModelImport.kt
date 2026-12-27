@@ -1,10 +1,12 @@
 package dev.modforge.generator
 
+import dev.modforge.tr
+
 enum class ImportKind(val label: String, val ext: String, val dir: String) {
-    BLOCK_MODEL("Модель блока (.json)", "json", "models/block"),
-    ITEM_MODEL("Модель предмета (.json)", "json", "models/item"),
-    BLOCK_TEXTURE("Текстура блока (.png)", "png", "textures/block"),
-    ITEM_TEXTURE("Текстура предмета (.png)", "png", "textures/item"),
+    BLOCK_MODEL(tr("Модель блока (.json)", "Block model (.json)"), "json", "models/block"),
+    ITEM_MODEL(tr("Модель предмета (.json)", "Item model (.json)"), "json", "models/item"),
+    BLOCK_TEXTURE(tr("Текстура блока (.png)", "Block texture (.png)"), "png", "textures/block"),
+    ITEM_TEXTURE(tr("Текстура предмета (.png)", "Item texture (.png)"), "png", "textures/item"),
 }
 
 class ProjectFile(val path: String, val bytes: ByteArray)
@@ -23,19 +25,19 @@ object ModelImport {
         "src/main/resources/assets/$modId/${kind.dir}/$name.${kind.ext}"
 
     fun check(kind: ImportKind, bytes: ByteArray): String? {
-        if (bytes.isEmpty()) return "Файл пустой"
-        if (bytes.size > MAX_BYTES) return "Файл больше 8 МБ"
+        if (bytes.isEmpty()) return tr("Файл пустой", "File is empty")
+        if (bytes.size > MAX_BYTES) return tr("Файл больше 8 МБ", "File is larger than 8 MB")
         if (kind.ext == "png") {
-            if (bytes.size < 8 || !bytes.copyOfRange(0, 8).contentEquals(PNG)) return "Это не PNG"
+            if (bytes.size < 8 || !bytes.copyOfRange(0, 8).contentEquals(PNG)) return tr("Это не PNG", "Not a PNG")
             return null
         }
         val root = try {
             JsonParse.parse(bytes.toString(Charsets.UTF_8))
         } catch (e: IllegalArgumentException) {
-            return "Некорректный JSON: ${e.message}"
+            return tr("Некорректный JSON: ${e.message}", "Invalid JSON: ${e.message}")
         }
-        if (root !is Map<*, *>) return "В модели должен быть JSON-объект"
-        if (!root.containsKey("elements") && !root.containsKey("parent")) return "Не похоже на модель: нет elements и parent"
+        if (root !is Map<*, *>) return tr("В модели должен быть JSON-объект", "The model must be a JSON object")
+        if (!root.containsKey("elements") && !root.containsKey("parent")) return tr("Не похоже на модель: нет elements и parent", "Doesn't look like a model: no elements or parent")
         return null
     }
 
@@ -55,23 +57,23 @@ object JsonParse {
         p.skip()
         val v = p.value(0)
         p.skip()
-        if (p.i != text.length) p.fail("лишний текст после значения")
+        if (p.i != text.length) p.fail(tr("лишний текст после значения", "extra text after the value"))
         return v
     }
 
     private class Parser(val s: String) {
         var i = 0
 
-        fun fail(msg: String): Nothing = throw IllegalArgumentException("$msg (позиция $i)")
+        fun fail(msg: String): Nothing = throw IllegalArgumentException(tr("$msg (позиция $i)", "$msg (position $i)"))
 
         fun skip() {
             while (i < s.length && s[i].isWhitespace()) i++
         }
 
         fun value(depth: Int): Any? {
-            if (depth > 64) fail("слишком глубокая вложенность")
+            if (depth > 64) fail(tr("слишком глубокая вложенность", "nesting is too deep"))
             skip()
-            if (i >= s.length) fail("неожиданный конец")
+            if (i >= s.length) fail(tr("неожиданный конец", "unexpected end"))
             return when (val c = s[i]) {
                 '{' -> obj(depth)
                 '[' -> arr(depth)
@@ -79,12 +81,12 @@ object JsonParse {
                 't' -> lit("true", true)
                 'f' -> lit("false", false)
                 'n' -> lit("null", null)
-                else -> if (c == '-' || c.isDigit()) num() else fail("неожиданный символ «$c»")
+                else -> if (c == '-' || c.isDigit()) num() else fail(tr("неожиданный символ «$c»", "unexpected character “$c”"))
             }
         }
 
         fun lit(word: String, v: Any?): Any? {
-            if (!s.startsWith(word, i)) fail("ожидалось $word")
+            if (!s.startsWith(word, i)) fail(tr("ожидалось $word", "expected $word"))
             i += word.length
             return v
         }
@@ -93,19 +95,19 @@ object JsonParse {
             val st = i
             if (s[i] == '-') i++
             while (i < s.length && (s[i].isDigit() || s[i] in ".eE+-")) i++
-            return s.substring(st, i).toDoubleOrNull() ?: fail("неверное число")
+            return s.substring(st, i).toDoubleOrNull() ?: fail(tr("неверное число", "invalid number"))
         }
 
         fun str(): String {
             i++
             val sb = StringBuilder()
             while (true) {
-                if (i >= s.length) fail("строка не закрыта")
+                if (i >= s.length) fail(tr("строка не закрыта", "unterminated string"))
                 val c = s[i++]
                 when {
                     c == '"' -> return sb.toString()
                     c == '\\' -> {
-                        if (i >= s.length) fail("строка не закрыта")
+                        if (i >= s.length) fail(tr("строка не закрыта", "unterminated string"))
                         when (val e = s[i++]) {
                             '"', '\\', '/' -> sb.append(e)
                             'b' -> sb.append('\b')
@@ -114,14 +116,14 @@ object JsonParse {
                             'r' -> sb.append('\r')
                             't' -> sb.append('\t')
                             'u' -> {
-                                if (i + 4 > s.length) fail("неверный \\u")
-                                sb.append((s.substring(i, i + 4).toIntOrNull(16) ?: fail("неверный \\u")).toChar())
+                                if (i + 4 > s.length) fail(tr("неверный \\u", "invalid \\u"))
+                                sb.append((s.substring(i, i + 4).toIntOrNull(16) ?: fail(tr("неверный \\u", "invalid \\u"))).toChar())
                                 i += 4
                             }
-                            else -> fail("неверная escape-последовательность")
+                            else -> fail(tr("неверная escape-последовательность", "invalid escape sequence"))
                         }
                     }
-                    c < ' ' -> fail("управляющий символ в строке")
+                    c < ' ' -> fail(tr("управляющий символ в строке", "control character in string"))
                     else -> sb.append(c)
                 }
             }
@@ -135,11 +137,11 @@ object JsonParse {
             while (true) {
                 out.add(value(depth + 1))
                 skip()
-                if (i >= s.length) fail("массив не закрыт")
+                if (i >= s.length) fail(tr("массив не закрыт", "unterminated array"))
                 when (s[i++]) {
                     ',' -> continue
                     ']' -> return out
-                    else -> fail("ожидалось , или ]")
+                    else -> fail(tr("ожидалось , или ]", "expected , or ]"))
                 }
             }
         }
@@ -151,18 +153,18 @@ object JsonParse {
             if (i < s.length && s[i] == '}') { i++; return out }
             while (true) {
                 skip()
-                if (i >= s.length || s[i] != '"') fail("ожидался ключ")
+                if (i >= s.length || s[i] != '"') fail(tr("ожидался ключ", "expected a key"))
                 val k = str()
                 skip()
-                if (i >= s.length || s[i] != ':') fail("ожидалось :")
+                if (i >= s.length || s[i] != ':') fail(tr("ожидалось :", "expected :"))
                 i++
                 out[k] = value(depth + 1)
                 skip()
-                if (i >= s.length) fail("объект не закрыт")
+                if (i >= s.length) fail(tr("объект не закрыт", "unterminated object"))
                 when (s[i++]) {
                     ',' -> continue
                     '}' -> return out
-                    else -> fail("ожидалось , или }")
+                    else -> fail(tr("ожидалось , или }", "expected , or }"))
                 }
             }
         }

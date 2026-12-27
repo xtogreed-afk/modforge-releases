@@ -20,13 +20,9 @@ class BuildSettings(context: Context) {
         get() = prefs.getString("login", "").orEmpty()
         set(v) { prefs.edit().putString("login", v).apply() }
 
-    var loginSkipped: Boolean
-        get() = prefs.getBoolean("login_skipped", false)
-        set(v) { prefs.edit().putBoolean("login_skipped", v).apply() }
-
     val signedIn: Boolean get() = login.isNotBlank() && token.isNotBlank()
 
-    fun signIn(token: String, login: String) { this.token = token; this.login = login; loginSkipped = false; GitHubBackup.declined = false }
+    fun signIn(token: String, login: String) { this.token = token; this.login = login; GitHubBackup.declined = false }
 
     fun signOut() { token = ""; login = "" }
 

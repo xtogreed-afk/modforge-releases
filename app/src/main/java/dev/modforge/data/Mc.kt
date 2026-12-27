@@ -1,5 +1,7 @@
 package dev.modforge.data
 
+import dev.modforge.tr
+
 object Mc {
     private val RELEASE = Regex("""^(1\.\d+(\.\d+)?|\d{2}\.\d+(\.\d+)?)$""")
 
@@ -66,7 +68,7 @@ object Mc {
 
     fun newVersionNote(v: String): String? {
         if (!beyondTested(v)) return null
-        val java = if (isYearBased(v)) " Для этой версии нужна Java ${java(v)}." else ""
-        return "Версия новее $TESTED_UP_TO: шаблоны рассчитаны на более старые версии, build-файлы могут потребовать правок.$java"
+        val java = if (isYearBased(v)) tr(" Для этой версии нужна Java ${java(v)}.", " This version requires Java ${java(v)}.") else ""
+        return tr("Версия новее $TESTED_UP_TO: шаблоны рассчитаны на более старые версии, build-файлы могут потребовать правок.$java", "Version is newer than $TESTED_UP_TO: templates are designed for older versions, build files may need edits.$java")
     }
 }

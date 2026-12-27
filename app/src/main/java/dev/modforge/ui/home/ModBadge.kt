@@ -63,12 +63,11 @@ fun ModBadge(p: ProjectMeta, size: Dp = 56.dp, modifier: Modifier = Modifier) {
     Box(modifier.size(size).clip(shape).background(container), contentAlignment = Alignment.Center) {
         val image = picture
         if (image != null) {
-
             Image(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, filterQuality = FilterQuality.None)
         } else {
             Text(
                 p.config.modName.trim().take(1).uppercase(), color = content,
-                style = if (size >= 64.dp) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge,
+                style = if (size >= 64.dp) MaterialTheme.typography.headlineMediumEmphasized else MaterialTheme.typography.titleLargeEmphasized,
             )
         }
     }

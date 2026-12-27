@@ -1,5 +1,6 @@
 package dev.modforge.editor
 
+import dev.modforge.tr
 import dev.modforge.net.Http
 import kotlinx.serialization.json.*
 import java.io.File
@@ -75,7 +76,7 @@ internal object LoaderIndex {
         val y = Regex("\\d+").findAll(b).map { it.value.toLong() }.toList()
         (0 until minOf(x.size, y.size)).firstOrNull { x[it] != y[it] }
             ?.let { x[it].compareTo(y[it]) } ?: x.size.compareTo(y.size)
-    } ?: throw IndexBuilder.Unsupported("Нет API загрузчика для этой версии")
+    } ?: throw IndexBuilder.Unsupported(tr("Нет API загрузчика для этой версии", "No loader API for this version"))
 
     private fun jar(base: String, name: String, v: String, suffix: String = "") =
         "$base/$v/$name-$v$suffix.jar"
@@ -84,7 +85,7 @@ internal object LoaderIndex {
         "fabric", "quilt" -> {
             val api = Json.parseToJsonElement(Http.get(
                 "https://api.modrinth.com/v2/project/fabric-api/version?game_versions=%5B%22$mc%22%5D"
-            )).jsonArray.firstOrNull() ?: throw IndexBuilder.Unsupported("Нет Fabric API для $mc")
+            )).jsonArray.firstOrNull() ?: throw IndexBuilder.Unsupported(tr("Нет Fabric API для $mc", "No Fabric API for $mc"))
             val l = Json.parseToJsonElement(Http.get("https://meta.fabricmc.net/v2/versions/loader"))
                 .jsonArray[0].jsonObject["version"]!!.jsonPrimitive.content
             listOf(

@@ -1,5 +1,6 @@
 package dev.modforge.build
 
+import dev.modforge.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.contentOrNull
@@ -25,13 +26,13 @@ object LatestJar {
         val r = api.request("GET", "$repoPath/actions/runs?branch=$branch&status=success&per_page=1")
         when {
             r.code == 401 -> throw AuthExpiredException()
-            r.code == 404 -> throw BuildException("Репозиторий не найден или токен не видит его")
-            !r.ok -> throw BuildException("GitHub ответил ${r.code}")
+            r.code == 404 -> throw BuildException(tr("Репозиторий не найден или токен не видит его", "Repository not found or the token has no access to it") + GitHubConfig.accessHint())
+            !r.ok -> throw BuildException(tr("GitHub ответил ${r.code}", "GitHub returned ${r.code}"))
         }
         val run = r.json()["workflow_runs"]?.jsonArray?.firstOrNull()?.jsonObject
-            ?: throw BuildException("В ветке ${cfg.branch} ещё нет успешных сборок")
-        val sha = run["head_sha"]?.jsonPrimitive?.contentOrNull ?: throw BuildException("GitHub не назвал коммит сборки")
-        val runId = run["id"]?.jsonPrimitive?.contentOrNull ?: throw BuildException("GitHub не назвал номер сборки")
+            ?: throw BuildException(tr("В ветке ${cfg.branch} ещё нет успешных сборок", "No successful builds in branch ${cfg.branch} yet"))
+        val sha = run["head_sha"]?.jsonPrimitive?.contentOrNull ?: throw BuildException(tr("GitHub не назвал коммит сборки", "GitHub didn't return the build commit"))
+        val runId = run["id"]?.jsonPrimitive?.contentOrNull ?: throw BuildException(tr("GitHub не назвал номер сборки", "GitHub didn't return the build number"))
         val url = run["html_url"]?.jsonPrimitive?.contentOrNull
 
         val prefix = "${sha.take(7)}-"

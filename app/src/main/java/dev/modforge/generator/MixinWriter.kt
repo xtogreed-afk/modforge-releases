@@ -1,15 +1,16 @@
 package dev.modforge.generator
 
+import dev.modforge.tr
 import dev.modforge.data.Mc
 
 enum class MixinKind(val label: String, val hint: String, val needsMethod: Boolean, val isInterface: Boolean = false) {
-    INJECT_HEAD("Начало метода", "Ваш код выполнится в самом начале выбранного метода (@Inject, HEAD)", true),
-    INJECT_RETURN("Конец метода", "Ваш код выполнится перед каждым выходом из метода (@Inject, RETURN)", true),
-    CANCEL("Отмена метода", "Метод можно прервать: для void вызывается ci.cancel(), иначе cir.setReturnValue(...)", true),
-    MODIFY_RESULT("Подмена результата", "Меняет значение, которое метод возвращает (метод не должен быть void)", true),
-    MODIFY_ARG("Подмена аргумента", "Меняет один из аргументов метода до того, как он начнёт работу (@ModifyVariable)", true),
-    ACCESSOR("Доступ к полю", "Интерфейс с @Accessor: читать и записывать приватное поле класса", false, true),
-    INVOKER("Вызов метода", "Интерфейс с @Invoker: вызывать приватный метод класса", true, true),
+    INJECT_HEAD(tr("Начало метода", "Method start"), tr("Ваш код выполнится в самом начале выбранного метода (@Inject, HEAD)", "Your code runs at the very start of the chosen method (@Inject, HEAD)"), true),
+    INJECT_RETURN(tr("Конец метода", "Method end"), tr("Ваш код выполнится перед каждым выходом из метода (@Inject, RETURN)", "Your code runs before every return from the method (@Inject, RETURN)"), true),
+    CANCEL(tr("Отмена метода", "Cancel method"), tr("Метод можно прервать: для void вызывается ci.cancel(), иначе cir.setReturnValue(...)", "The method can be interrupted: ci.cancel() for void, otherwise cir.setReturnValue(...)"), true),
+    MODIFY_RESULT(tr("Подмена результата", "Replace result"), tr("Меняет значение, которое метод возвращает (метод не должен быть void)", "Changes the value the method returns (the method must not be void)"), true),
+    MODIFY_ARG(tr("Подмена аргумента", "Replace argument"), tr("Меняет один из аргументов метода до того, как он начнёт работу (@ModifyVariable)", "Changes one of the method's arguments before it starts (@ModifyVariable)"), true),
+    ACCESSOR(tr("Доступ к полю", "Field access"), tr("Интерфейс с @Accessor: читать и записывать приватное поле класса", "@Accessor interface: read and write a private class field"), false, true),
+    INVOKER(tr("Вызов метода", "Method call"), tr("Интерфейс с @Invoker: вызывать приватный метод класса", "@Invoker interface: call a private class method"), true, true),
 }
 
 data class MixinParam(val type: String, val name: String)
@@ -67,8 +68,8 @@ object MixinWriter {
     fun supports(loaderId: String) = loaderId in setOf("fabric", "quilt", "neoforge")
 
     fun unsupportedReason(loaderId: String): String? = when (loaderId) {
-        "forge" -> "Для Forge Mixin требует плагин MixinGradle в build.gradle — пока не поддержано"
-        else -> if (supports(loaderId)) null else "Этот загрузчик пока не поддержан"
+        "forge" -> tr("Для Forge Mixin требует плагин MixinGradle в build.gradle — пока не поддержано", "Forge Mixin needs the MixinGradle plugin in build.gradle — not supported yet")
+        else -> if (supports(loaderId)) null else tr("Этот загрузчик пока не поддержан", "This loader is not supported yet")
     }
 
     fun configPath(modId: String) = "src/main/resources/$modId.mixins.json"
@@ -143,34 +144,34 @@ object MixinWriter {
     }
 
     fun checkClassName(n: String): String? =
-        if (CLASS_NAME.matches(n)) null else "Имя класса: латиница и цифры, с заглавной буквы"
+        if (CLASS_NAME.matches(n)) null else tr("Имя класса: латиница и цифры, с заглавной буквы", "Class name: Latin letters and digits, starting with a capital")
 
     fun checkTarget(t: String): String? =
-        if (FQN.matches(t)) null else "Целевой класс — полное имя, например net.minecraft.entity.player.PlayerEntity"
+        if (FQN.matches(t)) null else tr("Целевой класс — полное имя, например net.minecraft.entity.player.PlayerEntity", "Target class is a full name, e.g. net.minecraft.entity.player.PlayerEntity")
 
     fun validate(d: MixinDraft): String? {
         checkTarget(d.target)?.let { return it }
         checkClassName(d.className)?.let { return it }
-        if (d.className == d.target.substringAfterLast('.')) return "Имя класса не может совпадать с именем целевого класса"
+        if (d.className == d.target.substringAfterLast('.')) return tr("Имя класса не может совпадать с именем целевого класса", "Class name can't match the target class name")
         if (d.kind == MixinKind.ACCESSOR) {
-            if (!IDENT.matches(d.field) || d.field in JAVA_KEYWORDS) return "Поле: имя из латиницы, цифр и _"
-            if (!TYPE.matches(cleanType(d.fieldType))) return "Тип поля: например int или net.minecraft.util.math.BlockPos"
+            if (!IDENT.matches(d.field) || d.field in JAVA_KEYWORDS) return tr("Поле: имя из латиницы, цифр и _", "Field: name of Latin letters, digits and _")
+            if (!TYPE.matches(cleanType(d.fieldType))) return tr("Тип поля: например int или net.minecraft.util.math.BlockPos", "Field type: e.g. int or net.minecraft.util.math.BlockPos")
             return null
         }
-        if (!METHOD.matches(d.method)) return "Метод: имя без пробелов (для конструктора <init>)"
-        if (d.kind == MixinKind.INVOKER && d.method.startsWith("<")) return "Вызов конструктора и <clinit> через @Invoker здесь не поддержан"
-        if (d.descriptor != null && !DESCRIPTOR.matches(d.descriptor)) return "Дескриптор должен выглядеть как (I)V"
+        if (!METHOD.matches(d.method)) return tr("Метод: имя без пробелов (для конструктора <init>)", "Method: name without spaces (<init> for a constructor)")
+        if (d.kind == MixinKind.INVOKER && d.method.startsWith("<")) return tr("Вызов конструктора и <clinit> через @Invoker здесь не поддержан", "Calling a constructor or <clinit> via @Invoker is not supported here")
+        if (d.descriptor != null && !DESCRIPTOR.matches(d.descriptor)) return tr("Дескриптор должен выглядеть как (I)V", "Descriptor must look like (I)V")
         val seen = HashSet<String>()
         for (p in d.params) {
-            if (!TYPE.matches(cleanType(p.type))) return "Тип параметра «${p.type}» не разобрать"
-            if (!IDENT.matches(p.name) || p.name in JAVA_KEYWORDS) return "Имя параметра «${p.name}» не подходит"
-            if (p.name == "ci" || p.name == "cir") return "Имя параметра «${p.name}» занято под CallbackInfo"
-            if (!seen.add(p.name)) return "Параметр «${p.name}» повторяется"
+            if (!TYPE.matches(cleanType(p.type))) return tr("Тип параметра «${p.type}» не разобрать", "Can't parse parameter type “${p.type}”")
+            if (!IDENT.matches(p.name) || p.name in JAVA_KEYWORDS) return tr("Имя параметра «${p.name}» не подходит", "Invalid parameter name “${p.name}”")
+            if (p.name == "ci" || p.name == "cir") return tr("Имя параметра «${p.name}» занято под CallbackInfo", "Parameter name “${p.name}” is reserved for CallbackInfo")
+            if (!seen.add(p.name)) return tr("Параметр «${p.name}» повторяется", "Parameter “${p.name}” is duplicated")
         }
         val ret = cleanType(d.returns)
-        if (!TYPE.matches(ret) && ret != "void") return "Тип результата «${d.returns}» не разобрать"
-        if (d.kind == MixinKind.MODIFY_RESULT && ret == "void") return "У метода void нет результата — выберите «Конец метода» или «Отмена»"
-        if (d.kind == MixinKind.MODIFY_ARG && d.argIndex !in d.params.indices) return "Выберите аргумент: у метода их ${d.params.size}"
+        if (!TYPE.matches(ret) && ret != "void") return tr("Тип результата «${d.returns}» не разобрать", "Can't parse return type “${d.returns}”")
+        if (d.kind == MixinKind.MODIFY_RESULT && ret == "void") return tr("У метода void нет результата — выберите «Конец метода» или «Отмена»", "A void method has no result — choose “Method end” or “Cancel”")
+        if (d.kind == MixinKind.MODIFY_ARG && d.argIndex !in d.params.indices) return tr("Выберите аргумент: у метода их ${d.params.size}", "Choose an argument: the method has ${d.params.size}")
         return null
     }
 
@@ -334,7 +335,7 @@ object MixinWriter {
             full == configPackage -> className
             full.startsWith("$configPackage.") -> full.removePrefix("$configPackage.") + "." + className
             else -> throw IllegalArgumentException(
-                "В конфиге package «$configPackage», а класс создаётся в «$full». Поправьте package в конфиге или создайте миксин вручную",
+                tr("В конфиге package «$configPackage», а класс создаётся в «$full». Поправьте package в конфиге или создайте миксин вручную", "The config's package is “$configPackage”, but the class is created in “$full”. Fix package in the config or create the mixin manually"),
             )
         }
     }
@@ -344,9 +345,9 @@ object MixinWriter {
         val parsed = try {
             JsonParse.parse(text.removePrefix("\uFEFF"))
         } catch (e: IllegalArgumentException) {
-            throw IllegalArgumentException("$what не разобрать: ${e.message}")
+            throw IllegalArgumentException(tr("$what не разобрать: ${e.message}", "Can't parse $what: ${e.message}"))
         }
-        val m = parsed as? Map<String, Any?> ?: throw IllegalArgumentException("$what: ожидался JSON-объект")
+        val m = parsed as? Map<String, Any?> ?: throw IllegalArgumentException(tr("$what: ожидался JSON-объект", "$what: expected a JSON object"))
         return LinkedHashMap(m)
     }
 
@@ -362,14 +363,14 @@ object MixinWriter {
 
     fun addToConfig(existing: String?, basePackage: String, javaVersion: Int, d: MixinDraft): Pair<String, String> {
         val obj = if (existing == null || existing.isBlank()) freshConfig(basePackage, javaVersion)
-        else parseObject(existing, "Конфиг миксинов")
-        val configPackage = obj["package"] as? String ?: throw IllegalArgumentException("В конфиге миксинов нет поля package")
+        else parseObject(existing, tr("Конфиг миксинов", "Mixin config"))
+        val configPackage = obj["package"] as? String ?: throw IllegalArgumentException(tr("В конфиге миксинов нет поля package", "The mixin config has no package field"))
         val entry = entryName(basePackage, d.client, d.className, configPackage)
         val key = if (d.client) "client" else "mixins"
         val old = when (val v = obj[key]) {
             null -> emptyList<Any?>()
             is List<*> -> v
-            else -> throw IllegalArgumentException("В конфиге миксинов «$key» — не список")
+            else -> throw IllegalArgumentException(tr("В конфиге миксинов «$key» — не список", "“$key” in the mixin config is not a list"))
         }
         if (entry !in old.filterIsInstance<String>()) obj[key] = old + entry
         if ("mixins" !in obj) obj["mixins"] = emptyList<Any?>()
@@ -398,7 +399,7 @@ object MixinWriter {
             null -> obj["mixin"] = file
             is String -> { if (v == file) return null; obj["mixin"] = listOf(v, file) }
             is List<*> -> { if (file in v) return null; obj["mixin"] = v + file }
-            else -> throw IllegalArgumentException("В quilt.mod.json поле mixin должно быть строкой или списком")
+            else -> throw IllegalArgumentException(tr("В quilt.mod.json поле mixin должно быть строкой или списком", "The mixin field in quilt.mod.json must be a string or a list"))
         }
         return Json.pretty(TagWriter.normalizeNumbers(obj)) + "\n"
     }
@@ -429,27 +430,27 @@ object MixinWriter {
         val metaPath = MetaWriter.path(loaderId)
         val metaText: String? = when (loaderId) {
             "fabric" -> existingMeta?.let { fabricMeta(modId, it) }
-            "quilt" -> quiltMeta(modId, existingMeta ?: throw IllegalArgumentException("Не найден quilt.mod.json"))
-            "neoforge" -> neoForgeMeta(modId, existingMeta ?: throw IllegalArgumentException("Не найден neoforge.mods.toml"))
+            "quilt" -> quiltMeta(modId, existingMeta ?: throw IllegalArgumentException(tr("Не найден quilt.mod.json", "quilt.mod.json not found")))
+            "neoforge" -> neoForgeMeta(modId, existingMeta ?: throw IllegalArgumentException(tr("Не найден neoforge.mods.toml", "neoforge.mods.toml not found")))
             else -> null
         }
 
         val notes = ArrayList<String>()
         if (loaderId == "fabric" || loaderId == "quilt") {
             val names = if (mappingId == "mojmap") "Mojang" else "Yarn"
-            notes += "Имена в аннотациях — $names, как в вашем проекте; refmap Loom создаст при сборке сам."
+            notes += tr("Имена в аннотациях — $names, как в вашем проекте; refmap Loom создаст при сборке сам.", "Annotation names are $names, as in your project; Loom generates the refmap during the build.")
         }
         if (loaderId == "neoforge") {
-            notes += "NeoForge: подключение через [[mixins]] в neoforge.mods.toml. Сборка с миксинами для NeoForge этим приложением не проверялась."
+            notes += tr("NeoForge: подключение через [[mixins]] в neoforge.mods.toml. Сборка с миксинами для NeoForge этим приложением не проверялась.", "NeoForge: connected via [[mixins]] in neoforge.mods.toml. This app hasn't tested NeoForge builds with mixins.")
         }
-        if (d.client) notes += "Клиентский миксин грузится только на клиенте: не ссылайтесь на него из общего кода."
-        if (d.descriptor != null) notes += "У метода есть перегрузки, поэтому в method добавлен дескриптор ${d.descriptor}."
+        if (d.client) notes += tr("Клиентский миксин грузится только на клиенте: не ссылайтесь на него из общего кода.", "A client mixin loads only on the client: don't reference it from common code.")
+        if (d.descriptor != null) notes += tr("У метода есть перегрузки, поэтому в method добавлен дескриптор ${d.descriptor}.", "The method is overloaded, so descriptor ${d.descriptor} was added to method.")
         if (d.kind == MixinKind.ACCESSOR || d.kind == MixinKind.INVOKER) {
-            notes += "Использование: ((${d.className}) (Object) объект).${modId}\$${if (d.kind == MixinKind.INVOKER) "call" else "get"}…(); приведение через Object обязательно."
+            notes += tr("Использование: ((${d.className}) (Object) объект).${modId}\$${if (d.kind == MixinKind.INVOKER) "call" else "get"}…(); приведение через Object обязательно.", "Usage: ((${d.className}) (Object) object).${modId}\$${if (d.kind == MixinKind.INVOKER) "call" else "get"}…(); the Object cast is required.")
         }
         if (d.kind == MixinKind.INJECT_HEAD || d.kind == MixinKind.INJECT_RETURN || d.kind == MixinKind.CANCEL || d.kind == MixinKind.MODIFY_RESULT) {
             if (d.params.isEmpty() && !d.isStatic && d.descriptor == null) {
-                notes += "Если у метода есть параметры, впишите их — обработчик должен повторять их по порядку перед CallbackInfo."
+                notes += tr("Если у метода есть параметры, впишите их — обработчик должен повторять их по порядку перед CallbackInfo.", "If the method has parameters, add them — the handler must repeat them in order before CallbackInfo.")
             }
         }
 

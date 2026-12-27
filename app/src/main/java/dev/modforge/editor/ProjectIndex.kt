@@ -4,7 +4,6 @@ import java.io.File
 
 class BuiltIndex(
     val index: ClassIndex,
-
     val hasLoaderIndex: Boolean,
     val projectClasses: Int,
 )
@@ -198,7 +197,6 @@ object ProjectIndex {
     private fun addMethod(top: Frame, m: MatchResult, fqn: (String) -> String) {
         val head = m.groupValues[1]
         val ret = head.replace(MODS, "").replace(Regex("""\s+"""), " ").trim()
-
         if (ret.isEmpty() || ret.endsWith(",") ) return
         val params = m.groupValues[3].split(',').map { it.trim().replace(Regex("""\s+"""), " ") }.filter { it.isNotEmpty() }
         top.methods += MethodInfo(

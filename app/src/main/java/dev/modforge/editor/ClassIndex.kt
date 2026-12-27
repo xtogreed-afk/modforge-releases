@@ -12,22 +12,17 @@ data class IndexFile(
     val mc: String,
     val loader: String,
     val mapping: String = "default",
-
     val sample: Boolean = false,
     val classes: List<ClassInfo>,
 )
 
 @Serializable
 data class ClassInfo(
-
     @SerialName("n") val name: String,
-
     @SerialName("k") val kind: String = "c",
-
     @SerialName("sup") val supers: List<String> = emptyList(),
     @SerialName("f") val fields: List<FieldInfo> = emptyList(),
     @SerialName("m") val methods: List<MethodInfo> = emptyList(),
-
     @SerialName("d") val doc: String = "",
 ) {
     val simple: String get() = name.substringAfterLast('.')
@@ -37,7 +32,6 @@ data class ClassInfo(
 @Serializable
 data class FieldInfo(
     @SerialName("n") val name: String,
-
     @SerialName("t") val type: String,
     @SerialName("s") val static: Boolean = false,
 )
@@ -45,7 +39,6 @@ data class FieldInfo(
 @Serializable
 data class MethodInfo(
     @SerialName("n") val name: String,
-
     @SerialName("p") val params: List<String> = emptyList(),
     @SerialName("r") val returns: String = "void",
     @SerialName("s") val static: Boolean = false,

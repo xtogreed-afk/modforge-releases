@@ -1,5 +1,11 @@
 package dev.modforge.ui.project
 
+import dev.modforge.ui.components.MfDraft
+import dev.modforge.ui.components.MfBottomAction
+import androidx.compose.foundation.layout.fillMaxSize
+import dev.modforge.ui.components.MfScreen
+import androidx.compose.material3.ButtonDefaults
+import dev.modforge.tr
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.graphics.asImageBitmap
 
@@ -76,15 +82,15 @@ fun MobDialog(
                             val n = input.read(buf)
                             if (n < 0) break
                             out.write(buf, 0, n)
-                            require(out.size() <= MAX_MODEL_BYTES) { "Файл больше 4 МБ" }
+                            require(out.size() <= MAX_MODEL_BYTES) { tr("Файл больше 4 МБ", "File is larger than 4 MB") }
                         }
                         out.toByteArray()
-                    } ?: error("Не удалось открыть файл")
+                    } ?: error(tr("Не удалось открыть файл", "Couldn't open the file"))
                     BbModel.parse(bytes.toString(Charsets.UTF_8))
                 }
             }
             model = result.getOrNull()
-            error = result.exceptionOrNull()?.let { it.message ?: "Не удалось прочитать модель" }
+            error = result.exceptionOrNull()?.let { it.message ?: tr("Не удалось прочитать модель", "Couldn't read the model") }
         }
     }
 
@@ -108,63 +114,57 @@ fun MobDialog(
     }
 
     Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        ToolSurface(onDismiss) {
+        MfScreen(tr("Конструктор мобов", "Mob builder"), onDismiss, subtitle = tr("Модель, поведение и появление", "Model, behavior and spawning")) { insets ->
+            MfDraft(model, name, en, ru, hostile, health, damage, speed, drop, dropMin, dropMax, weight, groupMin, groupMax)
             Column(
-                Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+                Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text("Конструктор мобов", style = MaterialTheme.typography.titleLarge)
                 if (unsupported != null) {
                     Text(unsupported, color = MaterialTheme.colorScheme.error)
-                    TextButton(onClick = onDismiss) { Text("Закрыть") }
+                    TextButton(onClick = onDismiss) { Text(tr("Закрыть", "Close")) }
                     return@Column
                 }
-                OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (model == null) "Выбрать модель .bbmodel" else "Модель загружена · выбрать другую")
+                OutlinedButton(shapes = ButtonDefaults.shapes(), onClick = { picker.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (model == null) tr("Выбрать модель .bbmodel", "Choose .bbmodel model") else tr("Модель загружена · выбрать другую", "Model loaded · choose another"))
                 }
                 Text(
-                    "В Blockbench: Modded Entity, Box UV. Кости с именами head, left_leg, right_leg, left_arm, right_arm будут двигаться.",
+                    tr("В Blockbench: Modded Entity, Box UV. Кости с именами head, left_leg, right_leg, left_arm, right_arm будут двигаться.", "In Blockbench: Modded Entity, Box UV. Bones named head, left_leg, right_leg, left_arm, right_arm will be animated."),
                     style = MaterialTheme.typography.bodySmall,
                 )
                 model?.let { m ->
-                    MobPreview(m, ru.ifBlank { en.ifBlank { name.ifBlank { "Без имени" } } }, hostile, health, damage, speed)
+                    MobPreview(m, ru.ifBlank { en.ifBlank { name.ifBlank { tr("Без имени", "Unnamed") } } }, hostile, health, damage, speed)
                 }
-                Field("Имя (id), например stone_golem", name, number = false) { name = it }
-                OutlinedTextField(en, { en = it }, label = { Text("Название по-английски") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(ru, { ru = it }, label = { Text("Название по-русски") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Field(tr("Имя (id), например stone_golem", "Name (id), e.g. stone_golem"), name, number = false) { name = it }
+                OutlinedTextField(en, { en = it }, label = { Text(tr("Название по-английски", "English name")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(ru, { ru = it }, label = { Text(tr("Название по-русски", "Russian name")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = hostile, onClick = { hostile = true }, label = { Text("Враждебный") })
-                    FilterChip(selected = !hostile, onClick = { hostile = false }, label = { Text("Мирный") })
+                    FilterChip(selected = hostile, onClick = { hostile = true }, label = { Text(tr("Враждебный", "Hostile")) })
+                    FilterChip(selected = !hostile, onClick = { hostile = false }, label = { Text(tr("Мирный", "Passive")) })
                 }
-                Field("Здоровье (20 = 10 сердец)", health) { health = it }
-                if (hostile) Field("Урон", damage) { damage = it }
-                Field("Скорость (зомби 0.23)", speed) { speed = it }
-                Field("Что выпадает, например minecraft:bone", drop, number = false) { drop = it }
+                Field(tr("Здоровье (20 = 10 сердец)", "Health (20 = 10 hearts)"), health) { health = it }
+                if (hostile) Field(tr("Урон", "Damage"), damage) { damage = it }
+                Field(tr("Скорость (зомби 0.23)", "Speed (zombie 0.23)"), speed) { speed = it }
+                Field(tr("Что выпадает, например minecraft:bone", "Drops, e.g. minecraft:bone"), drop, number = false) { drop = it }
                 if (drop.isNotBlank()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Field("От", dropMin, Modifier.weight(1f)) { dropMin = it }
-                    Field("До", dropMax, Modifier.weight(1f)) { dropMax = it }
+                    Field(tr("От", "Min"), dropMin, Modifier.weight(1f)) { dropMin = it }
+                    Field(tr("До", "Max"), dropMax, Modifier.weight(1f)) { dropMax = it }
                 }
-                Field("Частота спавна (0 — только /summon)", weight) { weight = it }
+                Field(tr("Частота спавна (0 — только /summon)", "Spawn weight (0 = /summon only)"), weight) { weight = it }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Field("Стая от", groupMin, Modifier.weight(1f)) { groupMin = it }
-                    Field("до", groupMax, Modifier.weight(1f)) { groupMax = it }
+                    Field(tr("Стая от", "Group min"), groupMin, Modifier.weight(1f)) { groupMin = it }
+                    Field(tr("до", "max"), groupMax, Modifier.weight(1f)) { groupMax = it }
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text("Отмена") }
-                    TextButton(
-                        enabled = model != null && name.isNotBlank(),
-                        onClick = {
+                MfBottomAction(tr("Создать", "Create"), enabled = model != null && name.isNotBlank()) {
                             val d = draft()
                             val m = model
                             error = when {
-                                d == null -> "Проверьте числа в полях"
-                                m == null -> "Выберите модель"
+                                d == null -> tr("Проверьте числа в полях", "Check the number fields")
+                                m == null -> tr("Выберите модель", "Choose a model")
                                 else -> MobWriter.validate(d) ?: onCreate(d, m, en to ru)
                             }
-                        },
-                    ) { Text("Создать") }
-                }
+                        }
             }
         }
     }
@@ -185,15 +185,15 @@ private fun MobPreview(model: BbModel, title: String, hostile: Boolean, health: 
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (texture != null) {
                 androidx.compose.foundation.Image(
-                    texture, "Текстура модели", Modifier.size(96.dp),
+                    texture, tr("Текстура модели", "Model texture"), Modifier.size(96.dp),
                     filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
                 )
             }
-            Text(title, style = MaterialTheme.typography.titleLarge)
-            Text(if (hostile) "Враждебный" else "Мирный", style = MaterialTheme.typography.labelLarge)
+            Text(title, style = MaterialTheme.typography.titleLargeEmphasized)
+            Text(if (hostile) tr("Враждебный", "Hostile") else tr("Мирный", "Passive"), style = MaterialTheme.typography.labelLarge)
             Text("♥".repeat(hearts) + if (hp > 20) "  ($health)" else "", color = MaterialTheme.colorScheme.error)
             Text(
-                (if (hostile) "Урон $damage · " else "") + "скорость $speed · хитбокс ${box.first} × ${box.second}",
+                (if (hostile) tr("Урон $damage · ", "Damage $damage · ") else "") + tr("скорость $speed · хитбокс ${box.first} × ${box.second}", "speed $speed · hitbox ${box.first} × ${box.second}"),
                 style = MaterialTheme.typography.bodySmall,
             )
         }

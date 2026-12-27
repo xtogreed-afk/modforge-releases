@@ -1,12 +1,13 @@
 package dev.modforge.generator
 
+import dev.modforge.tr
 import dev.modforge.data.Mc
 
 enum class TagRegistry(val label: String, private val oldDir: String, private val newDir: String) {
-    ITEM("Предметы", "items", "item"),
-    BLOCK("Блоки", "blocks", "block"),
-    ENTITY("Существа", "entity_types", "entity_type"),
-    FLUID("Жидкости", "fluids", "fluid"),
+    ITEM(tr("Предметы", "Items"), "items", "item"),
+    BLOCK(tr("Блоки", "Blocks"), "blocks", "block"),
+    ENTITY(tr("Существа", "Entities"), "entity_types", "entity_type"),
+    FLUID(tr("Жидкости", "Fluids"), "fluids", "fluid"),
     ;
 
     fun dir(mc: String) = if (Mc.compare(mc, "1.21") >= 0) newDir else oldDir
@@ -27,10 +28,10 @@ object TagWriter {
     private val NAME = Regex("^[a-z0-9_.-]+(/[a-z0-9_.-]+)*$")
 
     fun checkNamespace(ns: String): String? =
-        if (NS.matches(ns)) null else "Namespace: a-z, 0-9, _ . - (например $ns или minecraft, c)"
+        if (NS.matches(ns)) null else tr("Namespace: a-z, 0-9, _ . - (например $ns или minecraft, c)", "Namespace: a-z, 0-9, _ . - (e.g. $ns or minecraft, c)")
 
     fun checkName(name: String): String? =
-        if (name.length <= 128 && NAME.matches(name)) null else "Имя тега: a-z, 0-9, _ . -, подпапки через / (до 128 символов)"
+        if (name.length <= 128 && NAME.matches(name)) null else tr("Имя тега: a-z, 0-9, _ . -, подпапки через / (до 128 символов)", "Tag name: a-z, 0-9, _ . -, subfolders with / (up to 128 characters)")
 
     internal fun parseEntry(raw: String): Pair<String, Boolean> {
         var t = raw.trim()
@@ -42,13 +43,13 @@ object TagWriter {
     fun validate(d: TagDraft): String? {
         checkNamespace(d.namespace)?.let { return it }
         checkName(d.name)?.let { return it }
-        if (d.values.isEmpty()) return "Добавьте хотя бы одну запись"
-        if (d.values.size > 500) return "Слишком много записей (максимум 500 за раз)"
+        if (d.values.isEmpty()) return tr("Добавьте хотя бы одну запись", "Add at least one entry")
+        if (d.values.size > 500) return tr("Слишком много записей (максимум 500 за раз)", "Too many entries (500 max at once)")
         val seen = HashSet<String>()
         for (v in d.values) {
             val (id, _) = parseEntry(v)
             RecipeWriter.checkId(id, allowTag = true)?.let { return "«${v.trim()}»: $it" }
-            if (!seen.add(id)) return "Запись «$id» повторяется"
+            if (!seen.add(id)) return tr("Запись «$id» повторяется", "Entry “$id” is duplicated")
         }
         return null
     }
@@ -80,14 +81,14 @@ object TagWriter {
         val parsed = try {
             JsonParse.parse(existing.removePrefix("\uFEFF"))
         } catch (e: IllegalArgumentException) {
-            throw IllegalArgumentException("Тег уже есть, но его не разобрать: ${e.message}")
+            throw IllegalArgumentException(tr("Тег уже есть, но его не разобрать: ${e.message}", "The tag exists but can't be parsed: ${e.message}"))
         }
         @Suppress("UNCHECKED_CAST")
-        val obj = parsed as? Map<String, Any?> ?: throw IllegalArgumentException("Тег уже есть, но это не JSON-объект")
+        val obj = parsed as? Map<String, Any?> ?: throw IllegalArgumentException(tr("Тег уже есть, но это не JSON-объект", "The tag exists but is not a JSON object"))
         val oldValues = when (val v = obj["values"]) {
             null -> emptyList<Any?>()
             is List<*> -> v
-            else -> throw IllegalArgumentException("В существующем теге «values» не список")
+            else -> throw IllegalArgumentException(tr("В существующем теге «values» не список", "“values” in the existing tag is not a list"))
         }
         val have = oldValues.mapNotNull { entryId(it) }.toSet()
         val add = fresh.filter { it.first !in have }
@@ -95,7 +96,6 @@ object TagWriter {
         if (d.replace && obj["replace"] != true) out["replace"] = true
         if ("replace" !in out) out["replace"] = false
         out["values"] = oldValues + add.map { (id, req) -> entryJson(id, req) }
-
         return TagResult(path, Json.pretty(normalizeNumbers(out)) + "\n", add.size, true)
     }
 

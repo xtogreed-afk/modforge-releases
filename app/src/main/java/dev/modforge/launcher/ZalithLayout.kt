@@ -4,7 +4,6 @@ import dev.modforge.data.Mc
 import java.io.File
 
 data class ZalithVersion(val dirName: String, val loaderId: String?, val mc: String?) {
-
     val label: String get() = dirName
 }
 

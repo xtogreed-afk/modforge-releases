@@ -1,5 +1,6 @@
 package dev.modforge.editor
 
+import dev.modforge.tr
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -9,14 +10,12 @@ import java.nio.file.Files
 class FileOpException(message: String) : Exception(message)
 
 enum class Conflict {
-
     FAIL,
 
     KEEP_BOTH,
 }
 
 class Moved(val from: String, val to: String) {
-
     fun remap(path: String): String? = when {
         path == from -> to
         path.startsWith("$from/") -> to + path.substring(from.length)
@@ -30,12 +29,12 @@ object FileOps {
     private const val MAX_NAME = 120
 
     fun checkName(name: String): String? = when {
-        name.isBlank() -> "Введите имя"
-        name != name.trim() -> "Имя не должно начинаться или заканчиваться пробелом"
-        name == "." || name == ".." -> "Недопустимое имя"
-        name.length > MAX_NAME -> "Не длиннее $MAX_NAME символов"
-        BAD_CHARS.containsMatchIn(name) -> "В имени нельзя \\ / : * ? \" < > |"
-        name in PROTECTED -> "Это имя занято служебным файлом"
+        name.isBlank() -> tr("Введите имя", "Enter a name")
+        name != name.trim() -> tr("Имя не должно начинаться или заканчиваться пробелом", "Name can't start or end with a space")
+        name == "." || name == ".." -> tr("Недопустимое имя", "Invalid name")
+        name.length > MAX_NAME -> tr("Не длиннее $MAX_NAME символов", "No more than $MAX_NAME characters")
+        BAD_CHARS.containsMatchIn(name) -> tr("В имени нельзя \\ / : * ? \" < > |", "Name can't contain \\ / : * ? \" < > |")
+        name in PROTECTED -> tr("Это имя занято служебным файлом", "This name is reserved for a system file")
         else -> null
     }
 
@@ -45,17 +44,17 @@ object FileOps {
 
     private fun clean(rel: String): String {
         val r = rel.trim().trim('/')
-        if (r.isEmpty()) throw FileOpException("Пустой путь")
+        if (r.isEmpty()) throw FileOpException(tr("Пустой путь", "Empty path"))
         val bad = r.split('/').any {
             it.isEmpty() || it == "." || it == ".." || it in PROTECTED || it.contains('\\') || it.contains('\u0000')
         }
-        if (bad) throw FileOpException("Недопустимый путь: $rel")
+        if (bad) throw FileOpException(tr("Недопустимый путь: $rel", "Invalid path: $rel"))
         return r
     }
 
     private fun file(root: File, rel: String): File {
         val f = File(root, clean(rel))
-        if (!f.canonicalPath.startsWith(root.canonicalPath + File.separator)) throw FileOpException("Путь вне проекта")
+        if (!f.canonicalPath.startsWith(root.canonicalPath + File.separator)) throw FileOpException(tr("Путь вне проекта", "Path is outside the project"))
         return f
     }
 
@@ -63,7 +62,7 @@ object FileOps {
         val r = rel.trim().trim('/')
         if (r.isEmpty()) return root
         val f = file(root, r)
-        if (!f.isDirectory) throw FileOpException("«$r» — не папка")
+        if (!f.isDirectory) throw FileOpException(tr("«$r» — не папка", "\"$r\" is not a folder"))
         return f
     }
 
@@ -77,7 +76,7 @@ object FileOps {
     private inline fun <T> io(block: () -> T): T = try {
         block()
     } catch (e: IOException) {
-        throw FileOpException("Ошибка записи: ${e.message ?: e.javaClass.simpleName}")
+        throw FileOpException(tr("Ошибка записи: ${e.message ?: e.javaClass.simpleName}", "Write error: ${e.message ?: e.javaClass.simpleName}"))
     }
 
     private fun isLink(f: File) = Files.isSymbolicLink(f.toPath())
@@ -86,18 +85,18 @@ object FileOps {
         val r = clean(rel)
         r.split('/').forEach { part -> checkName(part)?.let { throw FileOpException("«$part»: $it") } }
         val f = file(root, r)
-        if (f.exists()) throw FileOpException("«${f.name}» уже есть")
+        if (f.exists()) throw FileOpException(tr("«${f.name}» уже есть", "\"${f.name}\" already exists"))
         var cur = root
         for (part in r.split('/').dropLast(1)) {
             cur = File(cur, part)
-            if (cur.isFile) throw FileOpException("«$part» — файл, а не папка")
+            if (cur.isFile) throw FileOpException(tr("«$part» — файл, а не папка", "\"$part\" is a file, not a folder"))
         }
         io<Unit> {
             if (isDir) {
-                if (!f.mkdirs()) throw FileOpException("Не удалось создать папку")
+                if (!f.mkdirs()) throw FileOpException(tr("Не удалось создать папку", "Couldn't create folder"))
             } else {
                 f.parentFile?.mkdirs()
-                if (!f.createNewFile()) throw FileOpException("Не удалось создать файл")
+                if (!f.createNewFile()) throw FileOpException(tr("Не удалось создать файл", "Couldn't create file"))
             }
         }
         return r
@@ -108,17 +107,17 @@ object FileOps {
         val r = clean(rel)
         val src = file(root, r)
         val dst = File(src.parentFile, newName)
-        if (!src.renameTo(dst)) throw FileOpException("Не удалось переименовать")
+        if (!src.renameTo(dst)) throw FileOpException(tr("Не удалось переименовать", "Couldn't rename"))
         return Moved(r, relOf(root, dst))
     }
 
     fun checkRename(root: File, rel: String, newName: String): String? = try {
         val src = file(root, rel)
         when {
-            !src.exists() -> "«${src.name}» не найден"
+            !src.exists() -> tr("«${src.name}» не найден", "\"${src.name}\" not found")
             checkName(newName) != null -> checkName(newName)
-            newName == src.name -> "Имя не изменилось"
-            taken(src, newName) -> "«$newName» уже есть в этой папке"
+            newName == src.name -> tr("Имя не изменилось", "Name hasn't changed")
+            taken(src, newName) -> tr("«$newName» уже есть в этой папке", "\"$newName\" already exists in this folder")
             else -> null
         }
     } catch (e: FileOpException) {
@@ -147,16 +146,16 @@ object FileOps {
 
     private fun deleteTree(f: File) {
         if (!isLink(f) && f.isDirectory) f.listFiles()?.forEach { deleteTree(it) }
-        if (!f.delete() && f.exists()) throw FileOpException("Не удалось удалить «${f.name}»")
+        if (!f.delete() && f.exists()) throw FileOpException(tr("Не удалось удалить «${f.name}»", "Couldn't delete \"${f.name}\""))
     }
 
     fun restore(root: File, rel: String, src: File): String {
         val target = file(root, rel)
         val parent = target.parentFile ?: root
         return io {
-            if (!parent.isDirectory && !parent.mkdirs()) throw FileOpException("Не удалось создать папку для «${target.name}»")
+            if (!parent.isDirectory && !parent.mkdirs()) throw FileOpException(tr("Не удалось создать папку для «${target.name}»", "Couldn't create a folder for \"${target.name}\""))
             val dst = File(parent, uniqueIn(parent, target.name))
-            if (!src.renameTo(dst)) throw FileOpException("Не удалось восстановить «${target.name}»")
+            if (!src.renameTo(dst)) throw FileOpException(tr("Не удалось восстановить «${target.name}»", "Couldn't restore \"${target.name}\""))
             relOf(root, dst)
         }
     }
@@ -181,7 +180,7 @@ object FileOps {
             try {
                 tmp.outputStream().use { copyChecked(input, it, check) }
                 val dst = File(dir, uniqueIn(dir, importName(rawName)))
-                if (!tmp.renameTo(dst)) throw FileOpException("Не удалось сохранить «${dst.name}»")
+                if (!tmp.renameTo(dst)) throw FileOpException(tr("Не удалось сохранить «${dst.name}»", "Couldn't save \"${dst.name}\""))
                 relOf(root, dst)
             } finally {
                 tmp.delete()
@@ -217,7 +216,6 @@ object FileOps {
         for (rel in tops) {
             val f = file(root, rel)
             if (!f.exists()) continue
-
             var name = f.name
             var i = 2
             while (!used.add(name)) name = "${i++}_${f.name}"
@@ -250,7 +248,7 @@ object FileOps {
 
     fun checkTarget(root: File, rels: List<String>, destDir: String, move: Boolean): String? = try {
         val (_, work) = plan(root, rels, destDir, move, if (move) Conflict.FAIL else Conflict.KEEP_BOTH)
-        if (work.isEmpty()) "Уже в этой папке" else null
+        if (work.isEmpty()) tr("Уже в этой папке", "Already in this folder") else null
     } catch (e: FileOpException) {
         e.message
     }
@@ -262,18 +260,17 @@ object FileOps {
         val destCanon = destDir.canonicalPath
         val plan = topLevel(rels.map { clean(it) }).map { r ->
             val src = file(root, r)
-            if (!src.exists()) throw FileOpException("«${src.name}» не найден")
+            if (!src.exists()) throw FileOpException(tr("«${src.name}» не найден", "\"${src.name}\" not found"))
             if (src.isDirectory && (destCanon + File.separator).startsWith(src.canonicalPath + File.separator)) {
-                throw FileOpException("Нельзя поместить папку «${src.name}» внутрь неё самой")
+                throw FileOpException(tr("Нельзя поместить папку «${src.name}» внутрь неё самой", "Can't move folder \"${src.name}\" into itself"))
             }
             r to src
         }
-
         val work = plan.filter { (_, src) -> !(move && src.parentFile?.canonicalPath == destCanon) }
         if (conflict == Conflict.FAIL) {
             val names = work.map { it.second.name }
-            if (names.size != names.distinct().size) throw FileOpException("Среди выбранных есть файлы с одинаковым именем")
-            names.firstOrNull { File(destDir, it).exists() }?.let { throw FileOpException("«$it» уже есть в папке назначения") }
+            if (names.size != names.distinct().size) throw FileOpException(tr("Среди выбранных есть файлы с одинаковым именем", "Some selected files have the same name"))
+            names.firstOrNull { File(destDir, it).exists() }?.let { throw FileOpException(tr("«$it» уже есть в папке назначения", "\"$it\" already exists in the destination folder")) }
         }
         return destDir to work
     }
@@ -299,7 +296,7 @@ object FileOps {
 
     private fun copyTree(src: File, dst: File) {
         if (src.isDirectory) {
-            if (!dst.mkdirs() && !dst.isDirectory) throw FileOpException("Не удалось создать папку «${dst.name}»")
+            if (!dst.mkdirs() && !dst.isDirectory) throw FileOpException(tr("Не удалось создать папку «${dst.name}»", "Couldn't create folder \"${dst.name}\""))
             src.listFiles()
                 ?.filter { it.name !in PROTECTED && !isLink(it) }
                 ?.forEach { copyTree(it, File(dst, it.name)) }

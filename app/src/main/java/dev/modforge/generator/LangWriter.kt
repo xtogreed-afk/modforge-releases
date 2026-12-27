@@ -1,8 +1,10 @@
 package dev.modforge.generator
 
+import dev.modforge.tr
+
 enum class LangKind(val label: String, val prefix: String) {
-    BLOCK("Блок", "block"),
-    ITEM("Предмет", "item"),
+    BLOCK(tr("Блок", "Block"), "block"),
+    ITEM(tr("Предмет", "Item"), "item"),
 }
 
 data class LangRequest(val kind: LangKind, val name: String, val en: String, val ru: String)
@@ -13,14 +15,14 @@ object LangWriter {
     fun key(kind: LangKind, modId: String, name: String) = "${kind.prefix}.$modId.$name"
 
     fun checkText(s: String): String? = when {
-        s.length > 100 -> "Не длиннее 100 символов"
-        s.any { it < ' ' } -> "Без переносов строк и управляющих символов"
+        s.length > 100 -> tr("Не длиннее 100 символов", "No longer than 100 characters")
+        s.any { it < ' ' } -> tr("Без переносов строк и управляющих символов", "No line breaks or control characters")
         else -> null
     }
 
     fun checkRequest(r: LangRequest): String? {
-        checkText(r.en)?.let { return "Название (en): $it" }
-        checkText(r.ru)?.let { return "Название (ru): $it" }
+        checkText(r.en)?.let { return tr("Название (en): $it", "Name (en): $it") }
+        checkText(r.ru)?.let { return tr("Название (ru): $it", "Name (ru): $it") }
         return null
     }
 
@@ -30,12 +32,12 @@ object LangWriter {
             val parsed = try {
                 JsonParse.parse(text)
             } catch (e: IllegalArgumentException) {
-                throw IllegalArgumentException("Файл lang не разобрать: ${e.message}")
+                throw IllegalArgumentException(tr("Файл lang не разобрать: ${e.message}", "Can't parse the lang file: ${e.message}"))
             }
             @Suppress("UNCHECKED_CAST")
-            (parsed as? Map<String, Any?>) ?: throw IllegalArgumentException("Файл lang должен быть JSON-объектом")
+            (parsed as? Map<String, Any?>) ?: throw IllegalArgumentException(tr("Файл lang должен быть JSON-объектом", "The lang file must be a JSON object"))
         }
-        if (base.values.any { it !is String }) throw IllegalArgumentException("В lang есть значения не-строки, файл не трогаю")
+        if (base.values.any { it !is String }) throw IllegalArgumentException(tr("В lang есть значения не-строки, файл не трогаю", "The lang file has non-string values, leaving it untouched"))
         val out = LinkedHashMap<String, Any?>(base)
         out.putAll(entries)
         return Json.pretty(out) + "\n"

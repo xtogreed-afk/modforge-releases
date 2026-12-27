@@ -1,5 +1,9 @@
 package dev.modforge.ui.project
 
+import dev.modforge.ui.components.MfDraft
+import dev.modforge.ui.components.MfSheet
+import dev.modforge.ui.components.MfBottomAction
+import dev.modforge.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -8,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
@@ -28,8 +31,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import dev.modforge.generator.TagDraft
 import dev.modforge.generator.TagRegistry
 import dev.modforge.generator.TagWriter
@@ -40,7 +41,6 @@ fun TagDialog(
     modId: String,
     blocks: List<String>,
     items: List<String>,
-
     readExisting: (String) -> String?,
     onDismiss: () -> Unit,
     onSave: (path: String, content: String) -> String?,
@@ -65,13 +65,12 @@ fun TagDialog(
 
     val hints = if (registry == TagRegistry.BLOCK) blocks else if (registry == TagRegistry.ITEM) items else emptyList()
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        ToolSurface(onDismiss) {
+    MfSheet(tr("Тег", "Tag"), onDismiss, subtitle = tr("Группы блоков и предметов", "Groups of blocks and items")) {
+            MfDraft(registry, namespace, name, entries, replace)
             Column(
-                Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text("Тег", style = MaterialTheme.typography.titleLarge)
 
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TagRegistry.values().forEach { r ->
@@ -79,7 +78,7 @@ fun TagDialog(
                     }
                 }
 
-                Text("Частые теги", style = MaterialTheme.typography.labelLarge)
+                Text(tr("Частые теги", "Common tags"), style = MaterialTheme.typography.labelLarge)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TagWriter.COMMON[registry].orEmpty().forEach { (ns, n) ->
                         FilterChip(
@@ -91,7 +90,7 @@ fun TagDialog(
                     FilterChip(
                         selected = namespace.trim() == modId,
                         onClick = { namespace = modId; error = null },
-                        label = { Text("свой ($modId)") },
+                        label = { Text(tr("свой ($modId)", "own ($modId)")) },
                     )
                 }
 
@@ -102,7 +101,7 @@ fun TagDialog(
                     )
                     OutlinedTextField(
                         value = name, onValueChange = { name = it; error = null },
-                        label = { Text("Имя тега") }, singleLine = true, modifier = Modifier.weight(2f),
+                        label = { Text(tr("Имя тега", "Tag name")) }, singleLine = true, modifier = Modifier.weight(2f),
                     )
                 }
                 Text(path.removePrefix("src/main/resources/"), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
@@ -110,8 +109,8 @@ fun TagDialog(
                 OutlinedTextField(
                     value = entries,
                     onValueChange = { entries = it; error = null },
-                    label = { Text("Записи: по одной в строке") },
-                    supportingText = { Text("id, #другой_тег; «?» в конце — запись необязательна (для чужих модов)") },
+                    label = { Text(tr("Записи: по одной в строке", "Entries: one per line")) },
+                    supportingText = { Text(tr("id, #другой_тег; «?» в конце — запись необязательна (для чужих модов)", "id, #other_tag; trailing “?” makes an entry optional (for other mods)")) },
                     minLines = 3,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -129,13 +128,13 @@ fun TagDialog(
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = replace, onCheckedChange = { replace = it; error = null })
-                    Text("replace: убрать записи из других источников", style = MaterialTheme.typography.bodyMedium)
+                    Text(tr("replace: убрать записи из других источников", "replace: drop entries from other sources"), style = MaterialTheme.typography.bodyMedium)
                 }
 
                 val built = result.first
                 if (built != null) {
                     Text(
-                        if (built.merged) "Файл уже есть: будет дополнен (новых записей: ${built.added})" else "Будет создан новый файл",
+                        if (built.merged) tr("Файл уже есть: будет дополнен (новых записей: ${built.added})", "File exists and will be extended (new entries: ${built.added})") else tr("Будет создан новый файл", "A new file will be created"),
                         style = MaterialTheme.typography.labelLarge,
                     )
                     Text(
@@ -144,7 +143,7 @@ fun TagDialog(
                         fontSize = 12.sp,
                         lineHeight = 16.sp,
                         modifier = Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(MaterialTheme.shapes.small)
                             .background(MaterialTheme.colorScheme.surfaceVariant)
                             .horizontalScroll(rememberScrollState())
                             .padding(10.dp),
@@ -154,14 +153,7 @@ fun TagDialog(
                 val shown = error ?: if (values.isEmpty()) null else problem
                 if (shown != null) Text(shown, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
 
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text("Отмена") }
-                    TextButton(
-                        enabled = built != null && problem == null && !(built.merged && built.added == 0),
-                        onClick = { if (built != null) error = onSave(path, built.content) },
-                    ) { Text(if (built?.merged == true) "Дополнить" else "Создать") }
-                }
+                MfBottomAction(if (built?.merged == true) tr("Дополнить", "Append") else tr("Создать", "Create"), enabled = built != null && problem == null && !(built.merged && built.added == 0)) { if (built != null) error = onSave(path, built.content) }
             }
-        }
     }
 }

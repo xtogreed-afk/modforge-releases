@@ -1,5 +1,7 @@
 package dev.modforge.build
 
+import dev.modforge.tr
+
 class StageStep(val name: String, val done: Boolean, val running: Boolean, val failed: Boolean)
 
 enum class StageState { Waiting, Active, Done, Failed }
@@ -7,9 +9,9 @@ enum class StageState { Waiting, Active, Done, Failed }
 data class BuildStage(val title: String, val state: StageState, val detail: String? = null)
 
 object BuildStages {
-    private val SEND = setOf("Проверка репозитория", "Отправка файлов", "Коммит", "Запуск сборки")
-    private const val DOWNLOAD = "Скачивание jar"
-    private val TITLES = listOf("Отправка проекта", "Подготовка сервера", "Компиляция мода", "Готовый jar")
+    private val SEND = setOf(tr("Проверка репозитория", "Checking repository"), tr("Отправка файлов", "Uploading files"), tr("Коммит", "Commit"), tr("Запуск сборки", "Starting build"))
+    private val DOWNLOAD = tr("Скачивание jar", "Downloading jar")
+    private val TITLES = listOf(tr("Отправка проекта", "Uploading project"), tr("Подготовка сервера", "Setting up server"), tr("Компиляция мода", "Compiling mod"), tr("Готовый jar", "Finished jar"))
 
     fun of(steps: List<StageStep>, finished: Boolean, success: Boolean): List<BuildStage> {
         if (success) return TITLES.map { BuildStage(it, StageState.Done) }
@@ -41,7 +43,6 @@ object BuildStages {
         if (broken >= 0) {
             for (i in broken + 1 until states.size) states[i] = StageState.Waiting
         } else {
-
             if (StageState.Active !in states) {
                 val next = states.indexOfFirst { it != StageState.Done }
                 if (next >= 0) states[next] = StageState.Active

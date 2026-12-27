@@ -1,5 +1,6 @@
 package dev.modforge.build
 
+import dev.modforge.tr
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,7 +49,6 @@ class ModRelease(
     val modName: String,
     val version: String,
     val changelog: String,
-
     val channel: String,
     val loaderId: String,
     val mcVersion: String,
@@ -84,14 +84,14 @@ object ModPublisher {
             try {
                 for (t in targets) {
                     val name = if (t.site == "modrinth") "Modrinth" else "CurseForge"
-                    report += "$name: отправляю…\n"
+                    report += tr("$name: отправляю…\n", "$name: uploading…\n")
                     val line = try {
                         if (t.site == "modrinth") modrinth(release, t) else curseForge(release, t)
-                        "$name: опубликовано"
+                        tr("$name: опубликовано", "$name: published")
                     } catch (e: Exception) {
                         "$name: ${e.message ?: e.javaClass.simpleName}"
                     }
-                    report = report.replace("$name: отправляю…", line)
+                    report = report.replace(tr("$name: отправляю…", "$name: uploading…"), line)
                 }
             } finally {
                 busy = false
@@ -102,7 +102,6 @@ object ModPublisher {
     private fun modrinth(r: ModRelease, t: PublishTarget) {
         val auth = mapOf("Authorization" to t.token)
         val id = if (t.create != null) createModrinth(r, t, t.create, auth) else {
-
             val slug = URLEncoder.encode(t.project, "UTF-8")
             call("https://api.modrinth.com/v2/project/$slug", auth).jsonObject.getValue("id").jsonPrimitive.content
         }
@@ -140,26 +139,24 @@ object ModPublisher {
         }
         val answer = upload("https://api.modrinth.com/v2/project", auth, "data", data, null)
         val id = answer.jsonObject.getValue("id").jsonPrimitive.content
-
         t.onCreated(id)
-        report += "Modrinth: черновик проекта создан\n"
+        report += tr("Modrinth: черновик проекта создан\n", "Modrinth: draft project created\n")
         return id
     }
 
     private fun curseForge(r: ModRelease, t: PublishTarget) {
-        if (t.project.toLongOrNull() == null) throw IOException("нужен числовой ID проекта")
+        if (t.project.toLongOrNull() == null) throw IOException(tr("нужен числовой ID проекта", "a numeric project ID is required"))
         val base = "https://minecraft.curseforge.com/api"
         val auth = mapOf("X-Api-Token" to t.token)
         val types = call("$base/game/version-types", auth).jsonArray.map { it.jsonObject }
         val versions = call("$base/game/versions", auth).jsonArray.map { it.jsonObject }
         fun JsonObject.str(key: String) = get(key)?.jsonPrimitive?.contentOrNull.orEmpty()
-
         val mcTypes = types.filter { it.str("slug").startsWith("minecraft") }.map { it.str("id") }.toSet()
         fun find(name: String, typeOk: (String) -> Boolean = { true }) =
             versions.firstOrNull { it.str("name").equals(name, true) && typeOk(it.str("gameVersionTypeID")) }
                 ?.str("id")?.toIntOrNull()
-        val game = find(r.mcVersion) { it in mcTypes } ?: throw IOException("CurseForge не знает версию ${r.mcVersion}")
-        val loader = find(r.loaderId) ?: throw IOException("CurseForge не знает загрузчик ${r.loaderId}")
+        val game = find(r.mcVersion) { it in mcTypes } ?: throw IOException(tr("CurseForge не знает версию ${r.mcVersion}", "CurseForge doesn't recognize version ${r.mcVersion}"))
+        val loader = find(r.loaderId) ?: throw IOException(tr("CurseForge не знает загрузчик ${r.loaderId}", "CurseForge doesn't recognize loader ${r.loaderId}"))
         val data = buildJsonObject {
             put("changelog", r.changelog)
             put("changelogType", "markdown")
@@ -209,7 +206,7 @@ object ModPublisher {
             val code = c.responseCode
             if (code !in 200..299) {
                 val answer = c.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty().take(300)
-                throw IOException("ошибка $code. $answer")
+                throw IOException(tr("ошибка $code. $answer", "error $code. $answer"))
             }
             return Json.parseToJsonElement(c.inputStream.bufferedReader().use { it.readText() })
         } finally {

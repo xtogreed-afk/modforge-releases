@@ -1,5 +1,11 @@
 package dev.modforge
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import dev.modforge.ui.home.MdkCacheCard
+import dev.modforge.ui.home.VersionsCard
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.scaleIn
@@ -52,7 +58,6 @@ import dev.modforge.ui.boot.AppViewModel
 import dev.modforge.ui.boot.BootScreen
 import dev.modforge.build.BuildSettings
 import dev.modforge.ui.home.HomeScreen
-import dev.modforge.ui.login.LoginScreen
 import dev.modforge.ui.project.IdeScreen
 import dev.modforge.ui.settings.AppMotionScale
 import dev.modforge.ui.settings.ColorSource
@@ -80,6 +85,7 @@ class MainActivity : ComponentActivity() {
         dev.modforge.build.GitHubBackup.onVisible(this, true)
         val app = applicationContext
         runCatching { dev.modforge.build.ReleasePublisher.start(app) }
+        runCatching { dev.modforge.build.BuildController.resume(app) }
     }
 
     override fun onStop() {
@@ -96,7 +102,7 @@ class MainActivity : ComponentActivity() {
     private fun activateFrom(intent: Intent?) {
         val uri = intent?.data?.takeIf { it.scheme == "modforge" && it.host == "key" } ?: return
         val text = when (val r = SupportStore(this).activate(uri.getQueryParameter("k").orEmpty())) {
-            is SupportKey.Result.Ok -> { activations++; SubscriptionReminder.schedule(this, justActivated = true); "Подписка активирована" }
+            is SupportKey.Result.Ok -> { activations++; SubscriptionReminder.schedule(this, justActivated = true); tr("Подписка активирована", "Subscription activated") }
             is SupportKey.Result.Bad -> r.reason.text
         }
         Toast.makeText(this, text, Toast.LENGTH_LONG).show()
@@ -112,7 +118,6 @@ class MainActivity : ComponentActivity() {
             openBuildFrom(intent)
         }
         val settings = (application as ModForgeApp).settings
-
         val recomposer = window.decorView.createLifecycleAwareWindowRecomposer(AppMotionScale(this, settings), lifecycle)
         setContent(recomposer) {
             val dark = when (settings.theme) {
@@ -120,7 +125,6 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
             }
-
             LaunchedEffect(dark) {
                 enableEdgeToEdge(
                     statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark },
@@ -145,8 +149,8 @@ class MainActivity : ComponentActivity() {
                 val buildSettings = remember { BuildSettings(applicationContext) }
                 LaunchedEffect(route, boot.done) {
                     if (route == Routes.BOOT && boot.done) {
-                        val next = if (buildSettings.signedIn || buildSettings.loginSkipped) Routes.HOME else Routes.LOGIN
-                        nav.navigate(next) { popUpTo(Routes.BOOT) { inclusive = true } }
+                        val start = if (dev.modforge.ui.login.Welcome.needed(applicationContext)) "welcome" else Routes.HOME
+                        nav.navigate(start) { popUpTo(Routes.BOOT) { inclusive = true } }
                     }
                 }
 
@@ -155,11 +159,10 @@ class MainActivity : ComponentActivity() {
 
                 val wanted = dev.modforge.build.OpenBuild.modId
                 LaunchedEffect(wanted, route) {
-                    if (wanted == null || route == null || route == Routes.BOOT || route == Routes.LOGIN) return@LaunchedEffect
+                    if (wanted == null || route == null || route == Routes.BOOT || route == "welcome") return@LaunchedEffect
                     if (route != Routes.PROJECT) {
                         nav.openProject(wanted)
                     } else if (nav.currentBackStackEntry?.arguments?.getString(Routes.ARG_ID) != wanted) {
-
                         dev.modforge.build.OpenBuild.modId = null
                     }
                 }
@@ -171,22 +174,23 @@ class MainActivity : ComponentActivity() {
                     nav.popBackStack(Routes.HOME, inclusive = false)
                 }
 
+                Box(Modifier.fillMaxSize()) {
                 SharedTransitionLayout {
                 CompositionLocalProvider(LocalSharedTransition provides this) {
-
+                val motion = MaterialTheme.motionScheme
                 NavHost(
                     navController = nav,
                     startDestination = Routes.BOOT,
-                    enterTransition = { slideInHorizontally { it / 3 } + scaleIn(initialScale = 0.9f) + fadeIn() },
-                    exitTransition = { slideOutHorizontally { -it / 3 } + scaleOut(targetScale = 0.9f) + fadeOut() },
-                    popEnterTransition = { slideInHorizontally { -it / 3 } + scaleIn(initialScale = 0.9f) + fadeIn() },
-                    popExitTransition = { slideOutHorizontally { it / 3 } + scaleOut(targetScale = 0.9f) + fadeOut() },
+                    enterTransition = { slideInHorizontally(motion.defaultSpatialSpec()) { it / 3 } + scaleIn(motion.defaultSpatialSpec(), initialScale = 0.9f) + fadeIn(motion.defaultEffectsSpec()) },
+                    exitTransition = { slideOutHorizontally(motion.defaultSpatialSpec()) { -it / 3 } + scaleOut(motion.defaultSpatialSpec(), targetScale = 0.9f) + fadeOut(motion.defaultEffectsSpec()) },
+                    popEnterTransition = { slideInHorizontally(motion.defaultSpatialSpec()) { -it / 3 } + scaleIn(motion.defaultSpatialSpec(), initialScale = 0.9f) + fadeIn(motion.defaultEffectsSpec()) },
+                    popExitTransition = { slideOutHorizontally(motion.defaultSpatialSpec()) { it / 3 } + scaleOut(motion.defaultSpatialSpec(), targetScale = 0.9f) + fadeOut(motion.defaultEffectsSpec()) },
                 ) {
                     composable(Routes.BOOT) { BootScreen(boot, onRetry = appVm::retry) }
-                    composable(Routes.LOGIN) {
-                        LoginScreen(buildSettings, onDone = {
-                            nav.navigate(Routes.HOME) { popUpTo(Routes.LOGIN) { inclusive = true } }
-                        })
+                    composable("welcome") {
+                        dev.modforge.ui.login.WelcomeScreen(
+                            onDone = { nav.navigate(Routes.HOME) { popUpTo("welcome") { inclusive = true } } },
+                        )
                     }
                     composable(Routes.HOME) {
                         CompositionLocalProvider(LocalScreenVisibility provides this) {
@@ -195,10 +199,6 @@ class MainActivity : ComponentActivity() {
                             onOpenProject = { nav.openProject(it) },
                             onOverview = { nav.go(Routes.overview(it)) },
                             refreshKey = refresh,
-                            versions = versions,
-                            onRefreshVersions = appVm::refreshVersions,
-                            mdk = mdk,
-                            onPrefetchMdk = appVm::prefetchMdks,
                             onSupport = { nav.go(Routes.SUPPORT) },
                             onSettings = { nav.go(Routes.SETTINGS) },
                         )
@@ -213,22 +213,29 @@ class MainActivity : ComponentActivity() {
                         OverviewScreen(
                             modId = id,
                             onBack = ::goHome,
-                            onEditor = { file, create ->
-
-                                ProjectRequest.send(id, file, create)
+                            onEditor = { file, create, arg ->
+                                ProjectRequest.send(id, file, create, arg)
                                 nav.go(Routes.project(id))
                             },
                         )
                         }
                     }
-                    composable(Routes.SETTINGS) { SettingsScreen(onBack = ::goHome, handleRootBack = false) }
+                    composable(Routes.SETTINGS) {
+                        SettingsScreen(onBack = ::goHome, handleRootBack = false, downloads = {
+                            VersionsCard(versions, appVm::refreshVersions)
+                            MdkCacheCard(mdk, appVm::prefetchMdks)
+                        })
+                    }
                     composable(Routes.SUPPORT) {
                         key(activations) { SupportScreen(onBack = ::goHome, handleBack = false) }
                     }
                     composable(Routes.WIZARD) {
                         WizardScreen(
                             onClose = ::goHome,
-                            onOpenProject = { id -> refresh++; nav.openProject(id, openMain = true) },
+                            onOpenProject = { id ->
+                                refresh++
+                                nav.navigate(Routes.overview(id)) { popUpTo(Routes.HOME); launchSingleTop = true }
+                            },
                         )
                     }
                     composable(
@@ -244,13 +251,14 @@ class MainActivity : ComponentActivity() {
                             openMain = entry.arguments?.getBoolean(Routes.ARG_MAIN) == true,
                             onBack = {
                                 refresh++
-
                                 if (nav.currentBackStackEntry?.id == entry.id) nav.popBackStack()
                             },
                         )
                     }
                 }
                 }
+                }
+                dev.modforge.ui.components.TourOverlay()
                 }
             }
         }

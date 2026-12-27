@@ -1,11 +1,8 @@
 package dev.modforge.ui.project
 
+import dev.modforge.tr
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import dev.modforge.ui.components.appear
-import dev.modforge.ui.components.pressScale
 import dev.modforge.ui.components.pulse
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -95,7 +92,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -128,12 +124,10 @@ import java.io.File
 internal class Node(val rel: String, val name: String, val depth: Int, val isDir: Boolean, val file: File)
 
 internal val HIDDEN = setOf(".git", ".gradle", "build", ".idea", ".modforge.json")
-
 internal val TEXT_NAMES = setOf("LICENSE", "README", "NOTICE", "CREDITS")
 internal val TEXT_EXT = setOf(
     "java", "kt", "kts", "gradle", "json", "mcmeta", "toml", "properties", "yml", "yaml", "cfg", "md", "txt",
     "xml", "tpl", "gitignore", "gitkeep",
-
     "pro", "gitattributes", "editorconfig", "conf", "ini", "sh", "bat", "lang", "accesswidener",
     "mcfunction", "snbt", "vsh", "fsh", "glsl", "csv", "svg",
 )
@@ -214,7 +208,6 @@ internal fun findMainFile(root: File, pkg: String?): String? {
         if (pkgPath != null && "/$pkgPath/" in "/$rel") score += 2
         if ("/mixin/" in rel) score -= 1
         val head = runCatching { f.useLines { it.take(80).joinToString("\n") } }.getOrDefault("")
-
         if ("@Mod(" in head || MAIN_ENTRY.containsMatchIn(head) || "@Mod\n" in head) score += 4
         if (best == null || score > best.first) best = score to rel
     }
@@ -235,9 +228,8 @@ internal fun badgeLetter(name: String): String = when (name.substringAfterLast('
 }
 
 internal fun hintLabel(b: BuiltIndex?, key: String): String = when {
-    b == null -> "Индексация…"
-    !b.hasLoaderIndex -> "Java + проект"
-    b.index.isSample -> "Тестовый индекс"
+    b == null -> tr("Индексация…", "Indexing…")
+    !b.hasLoaderIndex -> tr("Java + проект", "Java + project")
+    b.index.isSample -> tr("Тестовый индекс", "Test index")
     else -> key
 }
-

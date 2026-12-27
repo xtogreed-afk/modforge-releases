@@ -1,5 +1,6 @@
 package dev.modforge.ui.project
 
+import dev.modforge.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
@@ -61,7 +62,7 @@ fun NameDialog(
                 if (validate(value) != null) tried = true else onOk(value)
             }) { Text(confirm) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Отмена", "Cancel")) } },
     )
 }
 
@@ -71,7 +72,7 @@ fun DeleteDialog(root: File, rels: List<String>, onDismiss: () -> Unit, onOk: ()
     fun name(rel: String) = rel.substringAfterLast('/') + if (rel in dirs) "/" else ""
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (rels.size == 1) "Удалить «${name(rels[0])}»?" else "Удалить выбранное (${rels.size})?") },
+        title = { Text(if (rels.size == 1) tr("Удалить «${name(rels[0])}»?", "Delete “${name(rels[0])}”?") else tr("Удалить выбранное (${rels.size})?", "Delete selected (${rels.size})?")) },
         text = {
             Column(
                 Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()),
@@ -88,12 +89,12 @@ fun DeleteDialog(root: File, rels: List<String>, onDismiss: () -> Unit, onOk: ()
                     }
                 }
                 Text(
-                    (if (dirs.isNotEmpty()) "Папки удаляются вместе со всем содержимым. " else "") +
-                        "Вернуть можно из корзины в «Настройках».",
+                    (if (dirs.isNotEmpty()) tr("Папки удаляются вместе со всем содержимым. ", "Folders are deleted with all their contents. ") else "") +
+                        tr("Вернуть можно из корзины в «Настройках».", "You can restore from Trash in Settings."),
                 )
             }
         },
-        confirmButton = { TextButton(onClick = onOk) { Text("Удалить") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
+        confirmButton = { TextButton(onClick = onOk) { Text(tr("Удалить", "Delete")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Отмена", "Cancel")) } },
     )
 }

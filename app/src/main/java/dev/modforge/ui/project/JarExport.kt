@@ -1,5 +1,6 @@
 package dev.modforge.ui.project
 
+import dev.modforge.tr
 import android.content.ContentValues
 import android.content.Context
 import android.os.Build
@@ -38,9 +39,9 @@ object JarExport {
             put(MediaStore.MediaColumns.RELATIVE_PATH, relative)
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
-        val uri = resolver.insert(table, values) ?: throw IOException("Не удалось создать файл в «Загрузках»")
+        val uri = resolver.insert(table, values) ?: throw IOException(tr("Не удалось создать файл в «Загрузках»", "Couldn't create a file in Downloads"))
         try {
-            val out = resolver.openOutputStream(uri) ?: throw IOException("Не удалось открыть файл для записи")
+            val out = resolver.openOutputStream(uri) ?: throw IOException(tr("Не удалось открыть файл для записи", "Couldn't open the file for writing"))
             out.use { o -> jar.inputStream().use { it.copyTo(o) } }
             values.clear()
             values.put(MediaStore.MediaColumns.IS_PENDING, 0)
@@ -49,6 +50,6 @@ object JarExport {
             runCatching { resolver.delete(uri, null, null) }
             throw e
         }
-        return "Загрузки/$DIR/$name"
+        return tr("Загрузки/$DIR/$name", "Downloads/$DIR/$name")
     }
 }

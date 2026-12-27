@@ -1,6 +1,6 @@
 package dev.modforge.ui.project
 
-import androidx.compose.animation.core.tween
+import dev.modforge.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -40,7 +40,7 @@ private fun folders(root: File, expanded: Set<String>, hidden: Set<String>): Lis
         .filter { it.isDirectory && it.name !in hidden }
         .sortedBy { it.name.lowercase() }
 
-    val out = arrayListOf(Folder("", "Корень проекта", 0, false))
+    val out = arrayListOf(Folder("", tr("Корень проекта", "Project root"), 0, false))
     fun walk(dir: File, rel: String, depth: Int) {
         for (d in subDirs(dir)) {
             val r = if (rel.isEmpty()) d.name else "$rel/${d.name}"
@@ -63,12 +63,12 @@ fun FolderPickerDialog(root: File, ask: FolderAsk, hidden: Set<String>, onDismis
     val list = remember(expanded) { folders(root, expanded, hidden) }
     val error = remember(ask, picked) { FileOps.checkTarget(root, ask.rels, picked, ask.move) }
     val state = rememberLazyListState((list.indexOfFirst { it.rel == start } - 2).coerceAtLeast(0))
-    val what = if (ask.rels.size == 1) "«${ask.rels[0].substringAfterLast('/')}»" else "выбранное (${ask.rels.size})"
-    val verb = if (ask.move) "Переместить" else "Копировать"
+    val what = if (ask.rels.size == 1) "«${ask.rels[0].substringAfterLast('/')}»" else tr("выбранное (${ask.rels.size})", "selected (${ask.rels.size})")
+    val verb = if (ask.move) tr("Переместить", "Move") else tr("Копировать", "Copy")
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("$verb $what в…") },
+        title = { Text(tr("$verb $what в…", "$verb $what to…")) },
         text = {
             Column {
                 LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 320.dp), state = state) {
@@ -76,9 +76,9 @@ fun FolderPickerDialog(root: File, ask: FolderAsk, hidden: Set<String>, onDismis
                         Row(
                             Modifier
                                 .animateItem(
-                                    fadeInSpec = tween(FOLDER_ANIM_MS),
-                                    fadeOutSpec = tween(FOLDER_ANIM_MS / 2),
-                                    placementSpec = tween(FOLDER_ANIM_MS),
+                                    fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+                                    fadeOutSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                                    placementSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                                 )
                                 .fillMaxWidth()
                                 .clip(MaterialTheme.shapes.small)
@@ -94,7 +94,7 @@ fun FolderPickerDialog(root: File, ask: FolderAsk, hidden: Set<String>, onDismis
                                 val open = f.rel in expanded
                                 FolderChevron(
                                     open,
-                                    description = if (open) "Свернуть" else "Развернуть",
+                                    description = if (open) tr("Свернуть", "Collapse") else tr("Развернуть", "Expand"),
                                     modifier = Modifier.clip(MaterialTheme.shapes.small)
                                         .clickable { expanded = if (open) expanded - f.rel else expanded + f.rel }
                                         .size(28.dp),
@@ -107,7 +107,7 @@ fun FolderPickerDialog(root: File, ask: FolderAsk, hidden: Set<String>, onDismis
                     }
                 }
                 Text(
-                    error ?: if (picked.isEmpty()) "В корень проекта" else picked,
+                    error ?: if (picked.isEmpty()) tr("В корень проекта", "To project root") else picked,
                     style = MaterialTheme.typography.bodySmall,
                     color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp),
@@ -115,6 +115,6 @@ fun FolderPickerDialog(root: File, ask: FolderAsk, hidden: Set<String>, onDismis
             }
         },
         confirmButton = { TextButton(onClick = { onOk(picked) }, enabled = error == null) { Text(verb) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Отмена", "Cancel")) } },
     )
 }

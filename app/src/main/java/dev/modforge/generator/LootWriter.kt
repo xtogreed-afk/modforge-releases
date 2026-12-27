@@ -1,11 +1,12 @@
 package dev.modforge.generator
 
+import dev.modforge.tr
 import dev.modforge.data.Mc
 
 enum class LootKind(val label: String) {
-    SELF("Блок выпадает сам"),
-    ITEM("Другой предмет"),
-    ORE("Руда: шёлк даёт блок, иначе предмет с удачей"),
+    SELF(tr("Блок выпадает сам", "Block drops itself")),
+    ITEM(tr("Другой предмет", "Another item")),
+    ORE(tr("Руда: шёлк даёт блок, иначе предмет с удачей", "Ore: Silk Touch drops block, else item with Fortune")),
 }
 
 data class LootDraft(
@@ -20,14 +21,14 @@ object LootWriter {
     private val NAME = Regex("^[a-z0-9_]{1,64}$")
 
     fun checkBlockName(name: String): String? =
-        if (NAME.matches(name)) null else "Имя блока: a-z, 0-9, _ (до 64 символов)"
+        if (NAME.matches(name)) null else tr("Имя блока: a-z, 0-9, _ (до 64 символов)", "Block name: a-z, 0-9, _ (up to 64 characters)")
 
     fun validate(d: LootDraft): String? {
         checkBlockName(d.blockName)?.let { return it }
         if (d.kind != LootKind.SELF) {
-            RecipeWriter.checkId(d.dropItem, allowTag = false)?.let { return "Предмет: $it" }
-            if (d.min !in 1..64 || d.max !in 1..64) return "Количество от 1 до 64"
-            if (d.max < d.min) return "Максимум меньше минимума"
+            RecipeWriter.checkId(d.dropItem, allowTag = false)?.let { return tr("Предмет: $it", "Item: $it") }
+            if (d.min !in 1..64 || d.max !in 1..64) return tr("Количество от 1 до 64", "Amount must be 1 to 64")
+            if (d.max < d.min) return tr("Максимум меньше минимума", "Maximum is less than minimum")
         }
         return null
     }
@@ -143,7 +144,7 @@ object Json {
                 v.entries.joinToString(",\n", "{\n", "\n$pad}") { "$pad2${q(it.key.toString())}: ${pretty(it.value, indent + 1)}" }
             is List<*> -> if (v.isEmpty()) "[]" else
                 v.joinToString(",\n", "[\n", "\n$pad]") { "$pad2${pretty(it, indent + 1)}" }
-            else -> error("Неподдерживаемый тип ${v::class}")
+            else -> error(tr("Неподдерживаемый тип ${v::class}", "Unsupported type ${v::class}"))
         }
     }
 }

@@ -1,5 +1,6 @@
 package dev.modforge.ui.project
 
+import dev.modforge.tr
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
@@ -39,7 +40,7 @@ internal fun BuildSplitButton(main: SplitAction, more: List<SplitAction>, modifi
             },
             trailingButton = {
                 SplitButtonDefaults.TrailingButton(checked = open, onCheckedChange = { open = it }) {
-                    Icon(Icons.Rounded.KeyboardArrowDown, "Другие действия", Modifier.size(SplitButtonDefaults.TrailingIconSize))
+                    Icon(Icons.Rounded.KeyboardArrowDown, tr("Другие действия", "More actions"), Modifier.size(SplitButtonDefaults.TrailingIconSize))
                 }
             },
         )

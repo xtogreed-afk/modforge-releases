@@ -1,5 +1,6 @@
 package dev.modforge.ui.project
 
+import dev.modforge.tr
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -81,14 +82,13 @@ private fun HistoryRow(item: HistoryItem, onClick: () -> Unit) {
 }
 
 @Composable
-internal fun HistoryBlock(st: BarState, enabled: Boolean, onRestored: () -> Unit) {
-
+internal fun HistoryBlock(st: RepoState, enabled: Boolean, onRestored: () -> Unit) {
     val ctx = LocalContext.current
     val subscribed = remember { SupportStore.isActive(ctx) }
     if (!subscribed) {
         SheetRow(
-            Icons.Rounded.Lock, "История сборок и резервные копии",
-            "Открываются по подписке: «Поддержать проект» на главном экране",
+            Icons.Rounded.Lock, tr("История сборок и резервные копии", "Build history and backups"),
+            tr("Открываются по подписке: «Поддержать проект» на главном экране", "Unlocked with a subscription: “Support the project” on the home screen"),
             enabled = false,
         )
         return
@@ -105,18 +105,18 @@ internal fun HistoryBlock(st: BarState, enabled: Boolean, onRestored: () -> Unit
         val cfg = st.remoteConfig()
         value = when {
             mode == HistMode.None -> Load.Idle
-            cfg == null -> Load.Error("Нужен вход в GitHub и репозиторий")
+            cfg == null -> Load.Error(tr("Нужен вход в GitHub и репозиторий", "GitHub sign-in and a repository are required"))
             else -> {
                 value = Load.Loading
                 try {
                     Load.Ready(if (mode == HistMode.Runs) GitHistory.runs(cfg) else GitHistory.backups(cfg))
                 } catch (e: AuthExpiredException) {
                     st.settings.signOut()
-                    Load.Error("Сессия GitHub истекла, войди заново")
+                    Load.Error(tr("Сессия GitHub истекла, войдите заново", "GitHub session expired, sign in again"))
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: BuildException) {
-                    Load.Error(e.message ?: "Не вышло загрузить")
+                    Load.Error(e.message ?: tr("Не вышло загрузить", "Couldn't load"))
                 }
             }
         }
@@ -131,18 +131,18 @@ internal fun HistoryBlock(st: BarState, enabled: Boolean, onRestored: () -> Unit
                 action()
             } catch (e: AuthExpiredException) {
                 st.settings.signOut()
-                "Сессия GitHub истекла, войди заново"
+                tr("Сессия GitHub истекла, войдите заново", "GitHub session expired, sign in again")
             } catch (e: CancellationException) {
                 throw e
             } catch (e: BuildException) {
-                e.message ?: "Не получилось"
+                e.message ?: tr("Не получилось", "Something went wrong")
             }
             busy = false
         }
     }
 
     fun backupNow() = launchAction {
-        val cfg = st.remoteConfig() ?: throw BuildException("Нужен вход в GitHub и репозиторий")
+        val cfg = st.remoteConfig() ?: throw BuildException(tr("Нужен вход в GitHub и репозиторий", "GitHub sign-in and a repository are required"))
         val listener = object : BuildListener {
             override fun log(line: LogLine) { message = line.text }
             override fun logAll(lines: List<LogLine>) {}
@@ -150,16 +150,16 @@ internal fun HistoryBlock(st: BarState, enabled: Boolean, onRestored: () -> Unit
         }
         val p = GitHistory.backup(st.projectDir, st.modId, cfg, listener)
         tick++
-        if (p.committed) "Копия сохранена: коммит ${p.sha.take(7)} в ветке ${GitHistory.BACKUP_BRANCH}"
-        else "Копия уже актуальна: проект совпадает с последней"
+        if (p.committed) tr("Копия сохранена: коммит ${p.sha.take(7)} в ветке ${GitHistory.BACKUP_BRANCH}", "Backup saved: commit ${p.sha.take(7)} in branch ${GitHistory.BACKUP_BRANCH}")
+        else tr("Копия уже актуальна: проект совпадает с последней", "Backup is up to date: the project matches the latest one")
     }
 
     fun doRestore(item: HistoryItem) = launchAction {
-        val cfg = st.remoteConfig() ?: throw BuildException("Нужен вход в GitHub и репозиторий")
+        val cfg = st.remoteConfig() ?: throw BuildException(tr("Нужен вход в GitHub и репозиторий", "GitHub sign-in and a repository are required"))
         val rep = GitHistory.restore(cfg, item.sha, st.projectDir, st.modId, st.safetyDir)
         lastSafety = rep.safetyZip
         onRestored()
-        "Проект возвращён к ${item.sha.take(7)}: записано файлов ${rep.written}, удалено ${rep.removed}"
+        tr("Проект возвращён к ${item.sha.take(7)}: записано файлов ${rep.written}, удалено ${rep.removed}", "Project restored to ${item.sha.take(7)}: files written ${rep.written}, deleted ${rep.removed}")
     }
 
     fun doUndo() {
@@ -168,32 +168,32 @@ internal fun HistoryBlock(st: BarState, enabled: Boolean, onRestored: () -> Unit
             val rep = GitHistory.undo(st.projectDir, zip, st.safetyDir)
             lastSafety = null
             onRestored()
-            "Возврат отменён: записано файлов ${rep.written}, удалено ${rep.removed}"
+            tr("Возврат отменён: записано файлов ${rep.written}, удалено ${rep.removed}", "Restore undone: files written ${rep.written}, deleted ${rep.removed}")
         }
     }
 
     SheetRow(
-        Icons.Rounded.History, "История сборок",
-        if (mode == HistMode.Runs) "Нажми на запись, чтобы вернуть проект к её состоянию" else "Последние запуски и возврат к любому",
+        Icons.Rounded.History, tr("История сборок", "Build history"),
+        if (mode == HistMode.Runs) tr("Нажмите на запись, чтобы вернуть проект к её состоянию", "Tap an entry to restore the project to that state") else tr("Последние запуски и возврат к любому", "Recent runs, restore any of them"),
         enabled = enabled && !busy,
         onClick = { mode = if (mode == HistMode.Runs) HistMode.None else HistMode.Runs },
     )
     SheetRow(
-        Icons.Rounded.Backup, "Резервные копии",
-        if (mode == HistMode.Backups) "Ветка ${GitHistory.BACKUP_BRANCH}: нажми на запись, чтобы вернуть проект" else "Отдельная ветка ${GitHistory.BACKUP_BRANCH}, сборка не запускается",
+        Icons.Rounded.Backup, tr("Резервные копии", "Backups"),
+        if (mode == HistMode.Backups) tr("Ветка ${GitHistory.BACKUP_BRANCH}: нажмите на запись, чтобы вернуть проект", "Branch ${GitHistory.BACKUP_BRANCH}: tap an entry to restore the project") else tr("Отдельная ветка ${GitHistory.BACKUP_BRANCH}, сборка не запускается", "Separate ${GitHistory.BACKUP_BRANCH} branch, no build is started"),
         enabled = enabled && !busy,
         onClick = { mode = if (mode == HistMode.Backups) HistMode.None else HistMode.Backups },
     )
     if (mode == HistMode.Backups) {
-        SheetRow(Icons.Rounded.Save, "Сохранить копию сейчас", enabled = enabled && !busy, onClick = ::backupNow)
+        SheetRow(Icons.Rounded.Save, tr("Сохранить копию сейчас", "Back up now"), enabled = enabled && !busy, onClick = ::backupNow)
     }
     if (mode != HistMode.None) {
         when (val l = list) {
-            Load.Idle, Load.Loading -> Text("Загружаю…", Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall)
+            Load.Idle, Load.Loading -> Text(tr("Загружаю…", "Loading…"), Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall)
             is Load.Error -> Text(l.text, Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             is Load.Ready ->
                 if (l.items.isEmpty()) {
-                    Text("Записей пока нет", Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall)
+                    Text(tr("Записей пока нет", "No entries yet"), Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall)
                 } else {
                     l.items.forEach { item -> HistoryRow(item) { if (enabled && !busy) pick = item } }
                 }
@@ -204,21 +204,21 @@ internal fun HistoryBlock(st: BarState, enabled: Boolean, onRestored: () -> Unit
         Text(it, Modifier.padding(horizontal = 24.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (lastSafety != null && !busy) {
-        TextButton(onClick = ::doUndo, modifier = Modifier.padding(horizontal = 16.dp)) { Text("Отменить возврат") }
+        TextButton(onClick = ::doUndo, modifier = Modifier.padding(horizontal = 16.dp)) { Text(tr("Отменить возврат", "Undo restore")) }
     }
 
     pick?.let { item ->
         AlertDialog(
             onDismissRequest = { pick = null },
-            title = { Text("Вернуть проект к ${item.sha.take(7)}?") },
+            title = { Text(tr("Вернуть проект к ${item.sha.take(7)}?", "Restore project to ${item.sha.take(7)}?")) },
             text = {
                 Text(
-                    "«${item.title}»\n\nФайлы проекта заменятся состоянием этого коммита, лишние файлы удалятся. " +
-                        "Перед этим текущий проект сохранится в копию на телефоне, и возврат можно будет отменить.",
+                    tr("«${item.title}»\n\nФайлы проекта заменятся состоянием этого коммита, лишние файлы удалятся. ", "“${item.title}”\n\nProject files will be replaced with this commit's state, and extra files will be deleted. ") +
+                        tr("Перед этим текущий проект сохранится в копию на телефоне, и возврат можно будет отменить.", "The current project is first backed up on the phone, so you can undo the restore."),
                 )
             },
-            confirmButton = { TextButton(onClick = { pick = null; doRestore(item) }) { Text("Вернуть") } },
-            dismissButton = { TextButton(onClick = { pick = null }) { Text("Отмена") } },
+            confirmButton = { TextButton(onClick = { pick = null; doRestore(item) }) { Text(tr("Вернуть", "Restore")) } },
+            dismissButton = { TextButton(onClick = { pick = null }) { Text(tr("Отмена", "Cancel")) } },
         )
     }
 }

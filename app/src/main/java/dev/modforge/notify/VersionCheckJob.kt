@@ -20,7 +20,6 @@ class VersionCheckJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         job = scope.launch {
             AppUpdate.checkInBackground(applicationContext)
-
             (application as ModForgeApp).repo.refreshVersions()
             jobFinished(params, false)
         }
@@ -34,7 +33,7 @@ class VersionCheckJob : JobService() {
 
     companion object {
         private const val ID = 4400
-        private const val PERIOD = 3600_000L
+        private const val PERIOD = 15 * 60_000L
 
         @Suppress("UNUSED_PARAMETER")
         fun sync(context: Context, loaderIds: List<String>) {

@@ -1,10 +1,12 @@
 package dev.modforge.generator
 
+import dev.modforge.tr
+
 enum class DepKind(val label: String) {
-    REQUIRED("Обязательная"),
-    RECOMMENDED("Рекомендуемая"),
-    OPTIONAL("Необязательная"),
-    CONFLICTS("Несовместима"),
+    REQUIRED(tr("Обязательная", "Required")),
+    RECOMMENDED(tr("Рекомендуемая", "Recommended")),
+    OPTIONAL(tr("Необязательная", "Optional")),
+    CONFLICTS(tr("Несовместима", "Incompatible")),
 }
 
 data class MetaDep(
@@ -36,7 +38,7 @@ object MetaWriter {
         "quilt" -> "src/main/resources/quilt.mod.json"
         "forge" -> "src/main/resources/META-INF/mods.toml"
         "neoforge" -> "src/main/resources/META-INF/neoforge.mods.toml"
-        else -> throw IllegalArgumentException("Загрузчик $loaderId не поддержан")
+        else -> throw IllegalArgumentException(tr("Загрузчик $loaderId не поддержан", "Loader $loaderId is not supported"))
     }
 
     fun locate(loaderId: String, exists: (String) -> Boolean): String {
@@ -88,10 +90,10 @@ object MetaWriter {
     }
 
     fun checkIcon(b: ByteArray): String? {
-        if (b.size > 1_000_000) return "Файл больше 1 МБ"
-        val (w, h) = pngSize(b) ?: return "Это не PNG"
-        if (w != h) return "Значок должен быть квадратным (сейчас ${w}×$h)"
-        if (w < 16 || w > 1024) return "Размер от 16×16 до 1024×1024 (рекомендуется 128×128)"
+        if (b.size > 1_000_000) return tr("Файл больше 1 МБ", "File is larger than 1 MB")
+        val (w, h) = pngSize(b) ?: return tr("Это не PNG", "Not a PNG")
+        if (w != h) return tr("Значок должен быть квадратным (сейчас ${w}×$h)", "Icon must be square (currently ${w}×$h)")
+        if (w < 16 || w > 1024) return tr("Размер от 16×16 до 1024×1024 (рекомендуется 128×128)", "Size from 16×16 to 1024×1024 (128×128 recommended)")
         return null
     }
 
@@ -100,32 +102,32 @@ object MetaWriter {
     private val FORBIDDEN = Regex("""["\\$\u0000-\u001F]""")
 
     fun validate(loaderId: String, m: ModMeta, before: ModMeta? = null): String? {
-        if (before == null || m.name != before.name) Validators.modName(m.name)?.let { return "Название: $it" }
-        if (before == null || m.description != before.description) Validators.description(m.description)?.let { return "Описание: $it" }
-        if (m.authors.isEmpty()) return "Укажите хотя бы одного автора"
-        if (m.authors.size > 20) return "Авторов не больше 20"
-        if (before == null || m.authors != before.authors) m.authors.forEach { a -> Validators.author(a)?.let { return "Автор «$a»: $it" } }
-        if (before == null || m.license != before.license) Validators.license(m.license)?.let { return "Лицензия: $it" }
+        if (before == null || m.name != before.name) Validators.modName(m.name)?.let { return tr("Название: $it", "Name: $it") }
+        if (before == null || m.description != before.description) Validators.description(m.description)?.let { return tr("Описание: $it", "Description: $it") }
+        if (m.authors.isEmpty()) return tr("Укажите хотя бы одного автора", "Add at least one author")
+        if (m.authors.size > 20) return tr("Авторов не больше 20", "No more than 20 authors")
+        if (before == null || m.authors != before.authors) m.authors.forEach { a -> Validators.author(a)?.let { return tr("Автор «$a»: $it", "Author “$a”: $it") } }
+        if (before == null || m.license != before.license) Validators.license(m.license)?.let { return tr("Лицензия: $it", "License: $it") }
         for ((label, v, was) in listOf(
-            Triple("Сайт", m.homepage, before?.homepage), Triple("Исходники", m.sources, before?.sources), Triple("Баг-трекер", m.issues, before?.issues),
+            Triple(tr("Сайт", "Website"), m.homepage, before?.homepage), Triple(tr("Исходники", "Sources"), m.sources, before?.sources), Triple(tr("Баг-трекер", "Issue tracker"), m.issues, before?.issues),
         )) {
-            if (v != was && v.isNotBlank() && !URL.matches(v.trim())) return "$label: адрес вида https://… без пробелов, кавычек и \$"
+            if (v != was && v.isNotBlank() && !URL.matches(v.trim())) return tr("$label: адрес вида https://… без пробелов, кавычек и \$", "$label: use a URL like https://… without spaces, quotes or \$")
         }
-        if (hasEnvironment(loaderId) && m.environment !in setOf("*", "client", "server")) return "Окружение: *, client или server"
-        if (m.icon != before?.icon && m.icon.isNotBlank() && FORBIDDEN.containsMatchIn(m.icon)) return "Значок: недопустимые символы в пути"
+        if (hasEnvironment(loaderId) && m.environment !in setOf("*", "client", "server")) return tr("Окружение: *, client или server", "Environment: *, client or server")
+        if (m.icon != before?.icon && m.icon.isNotBlank() && FORBIDDEN.containsMatchIn(m.icon)) return tr("Значок: недопустимые символы в пути", "Icon: invalid characters in path")
         val kinds = kindsFor(loaderId)
         val seen = HashSet<String>()
         for (d in m.deps) {
-            if (!seen.add(d.id)) return "Зависимость «${d.id}» указана дважды"
+            if (!seen.add(d.id)) return tr("Зависимость «${d.id}» указана дважды", "Dependency “${d.id}” is listed twice")
             if (before != null && d in before.deps) continue
-            if (!DEP_ID.matches(d.id)) return "Зависимость «${d.id}»: id из a-z, 0-9, _ - (начинается с буквы)"
-            if (d.kind !in kinds) return "«${d.id}»: тип «${d.kind.label}» не поддерживается этим загрузчиком"
-            if (d.versions.isBlank()) return "«${d.id}»: укажите версию (например *)"
-            if (d.versions.length > 100 || FORBIDDEN.containsMatchIn(d.versions)) return "«${d.id}»: версия до 100 символов без \" \\ \$"
+            if (!DEP_ID.matches(d.id)) return tr("Зависимость «${d.id}»: id из a-z, 0-9, _ - (начинается с буквы)", "Dependency “${d.id}”: id uses a-z, 0-9, _ - (starts with a letter)")
+            if (d.kind !in kinds) return tr("«${d.id}»: тип «${d.kind.label}» не поддерживается этим загрузчиком", "“${d.id}”: type “${d.kind.label}” is not supported by this loader")
+            if (d.versions.isBlank()) return tr("«${d.id}»: укажите версию (например *)", "“${d.id}”: enter a version (e.g. *)")
+            if (d.versions.length > 100 || FORBIDDEN.containsMatchIn(d.versions)) return tr("«${d.id}»: версия до 100 символов без \" \\ \$", "“${d.id}”: version up to 100 characters, no \" \\ \$")
         }
         for (core in coreIds(loaderId)) {
             val c = m.deps.firstOrNull { it.id == core }
-            if (c == null || c.kind != DepKind.REQUIRED) return "«$core» должна остаться обязательной зависимостью"
+            if (c == null || c.kind != DepKind.REQUIRED) return tr("«$core» должна остаться обязательной зависимостью", "“$core” must remain a required dependency")
         }
         return null
     }
@@ -143,9 +145,9 @@ object MetaWriter {
         val parsed = try {
             JsonParse.parse(text.removePrefix("\uFEFF"))
         } catch (e: IllegalArgumentException) {
-            throw IllegalArgumentException("$what не разобрать: ${e.message}")
+            throw IllegalArgumentException(tr("$what не разобрать: ${e.message}", "Can't parse $what: ${e.message}"))
         }
-        val m = TagWriter.normalizeNumbers(parsed) as? Map<String, Any?> ?: throw IllegalArgumentException("$what: ожидался JSON-объект")
+        val m = TagWriter.normalizeNumbers(parsed) as? Map<String, Any?> ?: throw IllegalArgumentException(tr("$what: ожидался JSON-объект", "$what: expected a JSON object"))
         return LinkedHashMap(m)
     }
 
@@ -156,7 +158,7 @@ object MetaWriter {
         "fabric" -> readFabric(text)
         "quilt" -> readQuilt(text)
         "forge", "neoforge" -> readToml(loaderId, text)
-        else -> throw IllegalArgumentException("Загрузчик $loaderId не поддержан")
+        else -> throw IllegalArgumentException(tr("Загрузчик $loaderId не поддержан", "Loader $loaderId is not supported"))
     }
 
     fun apply(loaderId: String, modId: String, text: String, m: ModMeta): String {
@@ -237,7 +239,7 @@ object MetaWriter {
 
     private fun readQuilt(text: String): ModMeta {
         val o = parseObject(text, "quilt.mod.json")
-        val loader = obj(o["quilt_loader"]) ?: throw IllegalArgumentException("quilt.mod.json: нет quilt_loader")
+        val loader = obj(o["quilt_loader"]) ?: throw IllegalArgumentException(tr("quilt.mod.json: нет quilt_loader", "quilt.mod.json: quilt_loader is missing"))
         val meta = obj(loader["metadata"]) ?: LinkedHashMap()
         val contact = obj(meta["contact"]) ?: LinkedHashMap()
         val env = when (obj(loader["minecraft"])?.get("environment")) { "client" -> "client"; "dedicated_server" -> "server"; else -> "*" }
@@ -276,7 +278,7 @@ object MetaWriter {
 
     private fun applyQuilt(text: String, b: ModMeta, m: ModMeta): String {
         val o = parseObject(text, "quilt.mod.json")
-        val loader = obj(o["quilt_loader"]) ?: throw IllegalArgumentException("quilt.mod.json: нет quilt_loader")
+        val loader = obj(o["quilt_loader"]) ?: throw IllegalArgumentException(tr("quilt.mod.json: нет quilt_loader", "quilt.mod.json: quilt_loader is missing"))
         val meta = obj(loader["metadata"]) ?: LinkedHashMap()
         if (m.name != b.name) meta["name"] = m.name
         if (m.description != b.description) meta["description"] = m.description
@@ -459,7 +461,7 @@ object MetaWriter {
 
     private fun modsBlock(blocks: List<Block>, modId: String?): Block {
         val mods = blocks.filter { headerName(it) == "mods" && it.header?.trim()?.startsWith("[[") == true }
-        if (mods.isEmpty()) throw IllegalArgumentException("В файле нет секции [[mods]]")
+        if (mods.isEmpty()) throw IllegalArgumentException(tr("В файле нет секции [[mods]]", "The file has no [[mods]] section"))
         return mods.firstOrNull { get(it, "modId") == modId } ?: mods.first()
     }
 
@@ -480,7 +482,7 @@ object MetaWriter {
     private fun readToml(loaderId: String, text: String): ModMeta {
         val blocks = split(text)
         val mods = modsBlock(blocks, null)
-        val modId = get(mods, "modId") ?: throw IllegalArgumentException("В [[mods]] нет modId")
+        val modId = get(mods, "modId") ?: throw IllegalArgumentException(tr("В [[mods]] нет modId", "[[mods]] has no modId"))
         val pre = blocks.first()
         return ModMeta(
             name = get(mods, "displayName") ?: "",
@@ -540,7 +542,6 @@ object MetaWriter {
             out += blk.lines
         }
         while (out.isNotEmpty() && out.last().isBlank()) out.removeAt(out.size - 1)
-
         val sep = if (crlf) "\r\n" else "\n"
         return out.joinToString(sep) + sep
     }

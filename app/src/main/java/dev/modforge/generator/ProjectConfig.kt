@@ -1,5 +1,6 @@
 package dev.modforge.generator
 
+import dev.modforge.tr
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -49,12 +50,12 @@ object Validators {
         "volatile", "while", "true", "false", "null",
     )
 
-    private const val TEXT_RULE = "нельзя использовать символы \" \\ \$"
+    private val TEXT_RULE = tr("нельзя использовать символы \" \\ \$", "characters \" \\ \$ are not allowed")
 
     private fun freeText(s: String, required: Boolean, max: Int): String? = when {
-        required && s.isBlank() -> "Обязательное поле"
-        s.length > max -> "Не длиннее $max символов"
-        FORBIDDEN.containsMatchIn(s) -> "В тексте $TEXT_RULE"
+        required && s.isBlank() -> tr("Обязательное поле", "Required field")
+        s.length > max -> tr("Не длиннее $max символов", "No longer than $max characters")
+        FORBIDDEN.containsMatchIn(s) -> tr("В тексте $TEXT_RULE", "In this text, $TEXT_RULE")
         else -> null
     }
 
@@ -67,19 +68,19 @@ object Validators {
     fun license(s: String) = freeText(s.trim(), required = true, max = 32)
 
     fun modId(s: String): String? = when {
-        !MOD_ID.matches(s) -> "2–64 символа: a–z, 0–9, _; начинается с буквы"
-        s in RESERVED_IDS -> "Этот ID зарезервирован"
+        !MOD_ID.matches(s) -> tr("2–64 символа: a–z, 0–9, _; начинается с буквы", "2–64 characters: a–z, 0–9, _; starts with a letter")
+        s in RESERVED_IDS -> tr("Этот ID зарезервирован", "This ID is reserved")
         else -> null
     }
 
     fun packageName(s: String): String? = when {
-        !PACKAGE.matches(s) -> "Например com.example.mymod (a–z, 0–9, _)"
-        s.split('.').any { it in JAVA_KEYWORDS } -> "Часть пакета — ключевое слово Java"
+        !PACKAGE.matches(s) -> tr("Например com.example.mymod (a–z, 0–9, _)", "E.g. com.example.mymod (a–z, 0–9, _)")
+        s.split('.').any { it in JAVA_KEYWORDS } -> tr("Часть пакета — ключевое слово Java", "A package segment is a Java keyword")
         else -> null
     }
 
     fun version(s: String): String? =
-        if (VERSION.matches(s)) null else "Формат 1.0.0 (можно 1.0.0-beta.1)"
+        if (VERSION.matches(s)) null else tr("Формат 1.0.0 (можно 1.0.0-beta.1)", "Format 1.0.0 (1.0.0-beta.1 allowed)")
 
     fun validate(
         name: String, id: String, pkg: String, author: String,

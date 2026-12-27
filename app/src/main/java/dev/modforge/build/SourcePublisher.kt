@@ -1,5 +1,6 @@
 package dev.modforge.build
 
+import dev.modforge.tr
 import android.content.Context
 import android.util.Base64
 import kotlinx.serialization.json.buildJsonArray
@@ -16,7 +17,7 @@ object SourcePublisher {
         if ("source.zip" !in context.assets.list("").orEmpty()) return
         fun send(method: String, path: String, body: kotlinx.serialization.json.JsonElement? = null) =
             api.request(method, "/repos/$repo/$path", body, timeoutMs = 120_000).also {
-                if (!it.ok) throw BuildException("GitHub ответил ${it.code} на $path")
+                if (!it.ok) throw BuildException(tr("GitHub ответил ${it.code} на $path", "GitHub returned ${it.code} for $path"))
             }.json()
 
         fun sha(o: kotlinx.serialization.json.JsonObject) = o.getValue("sha").jsonPrimitive.content

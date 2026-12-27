@@ -1,11 +1,12 @@
 package dev.modforge.ui.project
 
+import dev.modforge.ui.components.MfDraft
+import dev.modforge.ui.components.MfBottomAction
+import dev.modforge.ui.components.MfSheet
+import dev.modforge.tr
+import dev.modforge.editor.writeTextSafe
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import dev.modforge.ui.components.appear
-import dev.modforge.ui.components.pressScale
 import dev.modforge.ui.components.pulse
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -95,7 +96,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -135,48 +135,43 @@ internal fun NewFileDialog(
 ) {
     var path by remember { mutableStateOf(suggestedDir) }
     var error by remember { mutableStateOf<String?>(null) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Новый файл") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = path, onValueChange = { path = it; error = null },
-                    label = { Text("Путь от корня проекта") },
-                    singleLine = true, isError = error != null,
-                    supportingText = { Text(error ?: "Например: …/item/ModItems.java") },
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
+    MfSheet(tr("Новый файл", "New file"), onDismiss, subtitle = tr("Внутри проекта", "Inside the project")) {
+            MfDraft(path)
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            OutlinedTextField(
+                value = path, onValueChange = { path = it; error = null },
+                label = { Text(tr("Путь от корня проекта", "Path from project root")) },
+                singleLine = true, isError = error != null,
+                supportingText = { Text(error ?: tr("Например: …/item/ModItems.java", "E.g. …/item/ModItems.java")) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            MfBottomAction(tr("Создать", "Create")) {
                 val rel = path.trim().trimStart('/')
                 val err = validateNewPath(root, rel)
-                if (err != null) { error = err; return@TextButton }
+                if (err != null) { error = err; return@MfBottomAction }
                 val f = File(root, rel)
                 try {
                     f.parentFile?.mkdirs()
-                    f.writeText(initialContent(rel, packageName), Charsets.UTF_8)
+                    f.writeTextSafe(initialContent(rel, packageName))
                     onCreated(rel)
                 } catch (e: Exception) {
-                    error = "Не удалось создать: ${e.message ?: e.javaClass.simpleName}"
+                    error = tr("Не удалось создать: ${e.message ?: e.javaClass.simpleName}", "Couldn't create: ${e.message ?: e.javaClass.simpleName}")
                 }
-            }) { Text("Создать") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
-    )
+            }
+        }
+    }
 }
 
 internal fun validateNewPath(root: File, rel: String): String? {
-    if (rel.isEmpty() || rel.endsWith("/")) return "Укажите имя файла"
-    if (rel.split('/').any { it == ".." || it == "." || it.isEmpty() }) return "Недопустимый путь"
+    if (rel.isEmpty() || rel.endsWith("/")) return tr("Укажите имя файла", "Enter a file name")
+    if (rel.split('/').any { it == ".." || it == "." || it.isEmpty() }) return tr("Недопустимый путь", "Invalid path")
     if (rel.any { it == '\\' || it == ':' || it == '*' || it == '?' || it == '"' || it == '<' || it == '>' || it == '|' })
-        return "В имени есть недопустимые символы"
+        return tr("В имени есть недопустимые символы", "Name contains invalid characters")
     val f = File(root, rel)
     val canonRoot = root.canonicalPath
-    if (!f.canonicalPath.startsWith(canonRoot + File.separator)) return "Путь выходит за пределы проекта"
-    if (f.exists()) return "Такой файл уже есть"
-    if (!rel.substringAfterLast('/').contains('.')) return "Нужно расширение, например .java"
+    if (!f.canonicalPath.startsWith(canonRoot + File.separator)) return tr("Путь выходит за пределы проекта", "Path is outside the project")
+    if (f.exists()) return tr("Такой файл уже есть", "This file already exists")
+    if (!rel.substringAfterLast('/').contains('.')) return tr("Нужно расширение, например .java", "Add an extension, e.g. .java")
     return null
 }
 

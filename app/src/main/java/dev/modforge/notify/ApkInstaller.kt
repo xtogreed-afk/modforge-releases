@@ -1,6 +1,6 @@
 package dev.modforge.notify
 
-import dev.modforge.R
+import dev.modforge.tr
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -19,7 +19,7 @@ object ApkInstaller {
     fun start(context: Context, url: String) {
         val app = context.applicationContext
         if (!app.packageManager.canRequestPackageInstalls()) {
-            Toast.makeText(app, app.getString(R.string.update_allow_install), Toast.LENGTH_LONG).show()
+            Toast.makeText(app, tr("Разрешите установку из ModForge и нажмите «Обновить» ещё раз", "Allow installs from ModForge, then tap Update again"), Toast.LENGTH_LONG).show()
             context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${app.packageName}")))
             return
         }
@@ -32,7 +32,7 @@ object ApkInstaller {
                 val connection = URL(url).openConnection() as HttpURLConnection
                 connection.connectTimeout = 30_000
                 connection.readTimeout = 60_000
-                if (connection.responseCode != 200) error("сервер ответил ${connection.responseCode}")
+                if (connection.responseCode != 200) error(tr("сервер ответил ${connection.responseCode}", "server responded ${connection.responseCode}"))
                 val total = connection.contentLengthLong
                 val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
                 params.setAppPackageName(app.packageName)
@@ -49,7 +49,7 @@ object ApkInstaller {
                                 done += n
                                 if (total > 0) AppUpdate.progress = done.toFloat() / total
                             }
-                            if (total > 0 && done != total) error("файл скачался не полностью")
+                            if (total > 0 && done != total) error(tr("файл скачался не полностью", "file didn't download completely"))
                         }
                         session.fsync(out)
                     }
@@ -62,7 +62,7 @@ object ApkInstaller {
             } catch (e: Exception) {
                 if (id >= 0) runCatching { installer.abandonSession(id) }
                 Handler(app.mainLooper).post {
-                    Toast.makeText(app, app.getString(R.string.update_failed, e.message.orEmpty()), Toast.LENGTH_LONG).show()
+                    Toast.makeText(app, tr("Не удалось обновить: ${e.message.orEmpty()}", "Update failed: ${e.message.orEmpty()}"), Toast.LENGTH_LONG).show()
                 }
             } finally {
                 AppUpdate.progress = null
@@ -81,7 +81,7 @@ class InstallReceiver : BroadcastReceiver() {
             }
             PackageInstaller.STATUS_SUCCESS, PackageInstaller.STATUS_FAILURE_ABORTED -> Unit
             else -> Toast.makeText(
-                context, context.getString(R.string.update_install_failed, intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()), Toast.LENGTH_LONG,
+                context, tr("Не установилось: ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()}", "Installation failed: ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()}"), Toast.LENGTH_LONG,
             ).show()
         }
     }

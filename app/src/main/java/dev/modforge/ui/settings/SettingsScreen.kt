@@ -1,14 +1,18 @@
 package dev.modforge.ui.settings
 
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.LargeFlexibleTopAppBar
+import dev.modforge.ui.components.MfSection
+import androidx.compose.material3.AlertDialog
+import dev.modforge.L10n
+import dev.modforge.tr
 import android.Manifest
 import dev.modforge.build.GitHubBackup
 import dev.modforge.notify.AppUpdate
-import androidx.compose.material.icons.rounded.Keyboard
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Save
-import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -19,7 +23,6 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -32,7 +35,6 @@ import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.AccountCircle
-import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Info
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -80,7 +82,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -90,19 +91,13 @@ import dev.modforge.ui.support.SupportScreen
 import kotlin.math.roundToInt
 
 private enum class SettingsPage(val title: String, val sub: String, val icon: ImageVector) {
-    APPEARANCE("Внешний вид", "Тема, цвета и анимации", Icons.Rounded.DarkMode),
-    EDITOR("Редактор", "Шрифт и перенос строк", Icons.Rounded.Code),
-    SYMBOLS("Символы", "Кнопки над клавиатурой", Icons.Rounded.Keyboard),
-    FILES("Файлы", "Служебные файлы и удаление", Icons.Rounded.Folder),
-    COMPLETION("Подсказки кода", "Автодополнение и индекс", Icons.Rounded.AutoAwesome),
-    GITHUB("Контроль версий", "Вход в GitHub и ветка", Icons.Rounded.AccountCircle),
-    BACKUP("Бэкап", "Копии на GitHub и в загрузках", Icons.Rounded.Save),
-    NOTIFICATIONS("Уведомления", "Новые версии и MDK", Icons.Rounded.Notifications),
-    UPDATES("Обновления", "Новые версии ModForge", Icons.Rounded.SystemUpdate),
-    SUPPORT("Поддержка", "Подписка и ключ", Icons.Rounded.Star),
-    STORAGE("Хранилище", "Корзина и кэш", Icons.Rounded.Layers),
-    PRIVACY("Приватность и данные", "Что и куда отправляется", Icons.Rounded.Lock),
-    ABOUT("О приложении", "Версия и журнал ошибок", Icons.Rounded.Info),
+    APPEARANCE(tr("Внешний вид", "Appearance"), tr("Тема, цвета и анимации", "Theme, colors and animations"), Icons.Rounded.DarkMode),
+    NOTIFICATIONS(tr("Уведомления и обновления", "Notifications and updates"), tr("Новые версии Minecraft, MDK и ModForge", "New Minecraft, MDK and ModForge versions"), Icons.Rounded.Notifications),
+    EDITOR(tr("Редактор", "Editor"), tr("Шрифт, символы и подсказки кода", "Font, symbols and code suggestions"), Icons.Rounded.Code),
+    FILES(tr("Файлы и хранилище", "Files and storage"), tr("Корзина, кэш, версии и MDK", "Trash, cache, versions and MDKs"), Icons.Rounded.Folder),
+    GITHUB(tr("GitHub и копии", "GitHub and backups"), tr("Вход, репозитории и бэкап", "Sign-in, repositories and backup"), Icons.Rounded.AccountCircle),
+    SUPPORT(tr("Поддержка", "Support"), tr("Подписка и ключ", "Subscription and key"), Icons.Rounded.Star),
+    ABOUT(tr("О приложении", "About"), tr("Версия, приватность и журнал ошибок", "Version, privacy and error log"), Icons.Rounded.Info),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -112,8 +107,8 @@ fun SettingsScreen(
     modId: String? = null,
     index: IndexControls? = null,
     filesRestored: () -> Unit = {},
-
     handleRootBack: Boolean = true,
+    downloads: (@Composable () -> Unit)? = null,
 ) {
     val settings = (LocalContext.current.applicationContext as ModForgeApp).settings
     val wallpaperColors = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
@@ -129,10 +124,10 @@ fun SettingsScreen(
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
-            LargeTopAppBar(
-                title = { Text(page?.title ?: "Настройки", fontWeight = FontWeight.Bold) },
+            LargeFlexibleTopAppBar(
+                title = { Text(page?.title ?: tr("Настройки", "Settings")) },
                 navigationIcon = {
-                    IconButton(onClick = back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Назад") }
+                    IconButton(onClick = back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr("Назад", "Back")) }
                 },
                 scrollBehavior = scroll,
             )
@@ -157,14 +152,34 @@ fun SettingsScreen(
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
                 if (current == null) {
-                    Group("Внешний вид и редактор", listOf(SettingsPage.APPEARANCE, SettingsPage.EDITOR, SettingsPage.SYMBOLS, SettingsPage.FILES)) { page = it }
-                    Group("Код и GitHub", listOf(SettingsPage.COMPLETION, SettingsPage.GITHUB, SettingsPage.BACKUP)) { page = it }
-                    Group("Система", listOf(SettingsPage.NOTIFICATIONS, SettingsPage.UPDATES, SettingsPage.SUPPORT, SettingsPage.STORAGE, SettingsPage.PRIVACY, SettingsPage.ABOUT)) { page = it }
+                    var query by rememberSaveable { mutableStateOf("") }
+                    OutlinedTextField(
+                        value = query, onValueChange = { query = it }, singleLine = true, shape = CircleShape,
+                        placeholder = { Text(tr("Поиск по настройкам", "Search settings")) },
+                        leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                        trailingIcon = {
+                            if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, tr("Очистить", "Clear")) }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    val q = query.trim()
+                    if (q.isNotEmpty()) {
+                        val found = SettingsPage.values().filter { p ->
+                            listOf(p.title, p.sub, keywords(p)).any { it.contains(q, ignoreCase = true) }
+                        }
+                        if (found.isEmpty()) Text(tr("Ничего не найдено", "Nothing found"), Modifier.padding(24.dp))
+                        else Group(tr("Найдено", "Results"), found) { page = it }
+                    } else {
+                    Group(tr("Приложение", "App"), listOf(SettingsPage.APPEARANCE, SettingsPage.NOTIFICATIONS)) { page = it }
+                    Group(tr("Проекты", "Projects"), listOf(SettingsPage.EDITOR, SettingsPage.FILES, SettingsPage.GITHUB)) { page = it }
+                    Group("ModForge", listOf(SettingsPage.SUPPORT, SettingsPage.ABOUT)) { page = it }
+                    }
                 } else Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow) {
                     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                         when (current) {
                         SettingsPage.APPEARANCE -> {
-                            Text("Тема", Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.titleSmall)
+                            LanguageRows(settings)
+                            Text(tr("Тема", "Theme"), Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.titleSmallEmphasized)
                             Column(Modifier.selectableGroup()) {
                                 ThemeMode.values().forEach { mode ->
                                     Row(
@@ -180,9 +195,9 @@ fun SettingsScreen(
                                     }
                                 }
                             }
-                            Text("Цвета", Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.titleSmall)
+                            ThemePreview()
+                            Text(tr("Цвета", "Colors"), Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.titleSmallEmphasized)
                             Column(Modifier.selectableGroup()) {
-
                                 val sources = ColorSource.values().filter { wallpaperColors || it != ColorSource.WALLPAPER }
                                 val current = settings.colorSource.takeIf { it in sources } ?: ColorSource.GREEN
                                 sources.forEach { source ->
@@ -200,73 +215,80 @@ fun SettingsScreen(
                                 }
                             }
                             if (settings.colorSource == ColorSource.CUSTOM) ColorPicker(settings.seedColor) { settings.seedColor = it }
-                            SwitchRow("Анимации", "Выключите, если телефон притормаживает", checked = settings.animations) {
+                            SwitchRow(tr("Анимации", "Animations"), tr("Выключите, если телефон притормаживает", "Turn off if your phone lags"), checked = settings.animations) {
                                 settings.animations = it
                             }
                         }
                         SettingsPage.NOTIFICATIONS -> {
+                            Subtitle(tr("Уведомления", "Notifications"))
                             NotificationRows()
                             dev.modforge.owner.OwnerTestPush()
+                            Subtitle(tr("Обновления ModForge", "ModForge updates"))
+                            val context = LocalContext.current
+                            TextButton(onClick = { AppUpdate.check(context, report = true) }) { Text(tr("Проверить обновления", "Check for updates")) }
                         }
                         SettingsPage.EDITOR -> {
+                            Subtitle(tr("Текст", "Text"))
                             FontSizeRow(settings)
-                            SwitchRow("Переносить длинные строки", "Без горизонтальной прокрутки", checked = settings.wrapLines) {
+                            SwitchRow(tr("Переносить длинные строки", "Wrap long lines"), tr("Без горизонтальной прокрутки", "No horizontal scrolling"), checked = settings.wrapLines) {
                                 settings.wrapLines = it
                             }
-                        }
-                        SettingsPage.FILES -> {
-                            SwitchRow(
-                                "Показывать служебные файлы", ".git, .gradle, build, .idea, .modforge.json — только для просмотра",
-                                checked = settings.showService,
-                            ) { settings.showService = it }
-                            SwitchRow("Подтверждать удаление", "Всегда включено", checked = true, enabled = false) {}
-                        }
-                        SettingsPage.SYMBOLS -> SymbolsRow(settings)
-                        SettingsPage.COMPLETION -> {
-                            SwitchRow("Подсказки кода", "Классы, методы и поля над клавиатурой", checked = settings.completion) {
+                            Subtitle(tr("Символы", "Symbols"))
+                            SymbolsRow(settings)
+                            Subtitle(tr("Подсказки кода", "Code suggestions"))
+                            SwitchRow(tr("Подсказки кода", "Code suggestions"), tr("Классы, методы и поля над клавиатурой", "Classes, methods and fields above the keyboard"), checked = settings.completion) {
                                 settings.completion = it
                             }
                             IndexService(index)
                         }
-                        SettingsPage.GITHUB -> GitHubService(modId)
-                        SettingsPage.BACKUP -> {
+                        SettingsPage.FILES -> {
+                            Subtitle(tr("Файлы", "Files"))
+                            SwitchRow(
+                                tr("Показывать служебные файлы", "Show system files"), tr(".git, .gradle, build, .idea, .modforge.json — только для просмотра", ".git, .gradle, build, .idea, .modforge.json — view only"),
+                                checked = settings.showService,
+                            ) { settings.showService = it }
+                            SwitchRow(tr("Подтверждать удаление", "Confirm deletion"), tr("Всегда включено", "Always on"), checked = true, enabled = false) {}
+                            Subtitle(tr("Хранилище", "Storage"))
+                            TrashService(modId, filesRestored)
+                            CacheService(busy = index?.status != null)
+                            if (downloads != null) {
+                                Subtitle(tr("Версии и MDK", "Versions and MDKs"))
+                                Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { downloads() }
+                            }
+                        }
+                        SettingsPage.GITHUB -> {
+                            Subtitle(tr("Аккаунт и репозитории", "Account and repositories"))
+                            GitHubService(modId)
+                            Subtitle(tr("Бэкап", "Backup"))
                             val context = LocalContext.current
                             var auto by remember { mutableStateOf(GitHubBackup.enabled(context)) }
-                            SwitchRow("Автобэкап на GitHub", "Каждые 20 минут, нужен вход в GitHub", checked = auto) {
+                            SwitchRow(tr("Автобэкап на GitHub", "Auto backup to GitHub"), tr("Каждые 20 минут, нужен вход в GitHub", "Every 20 minutes, requires GitHub sign-in"), checked = auto) {
                                 auto = it
                                 GitHubBackup.setEnabled(context, it)
                             }
                             val last = GitHubBackup.lastTime(context)
                             Text(
-                                if (last == 0L) "Копий на GitHub ещё не было"
-                                else "Последняя копия: " + java.text.DateFormat.getDateTimeInstance(3, 3).format(java.util.Date(last)),
+                                if (last == 0L) tr("Копий на GitHub ещё не было", "No GitHub backups yet")
+                                else tr("Последняя копия: ", "Last backup: ") + java.text.DateFormat.getDateTimeInstance(3, 3).format(java.util.Date(last)),
                                 Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                                 style = MaterialTheme.typography.bodySmall,
                             )
                             TextButton(onClick = {
                                 val app = context.applicationContext
                                 kotlin.concurrent.thread { GitHubBackup.run(app, manual = true) }
-                            }) { Text("Сделать бэкап сейчас") }
+                            }) { Text(tr("Сделать бэкап сейчас", "Back up now")) }
                             BackupService()
                         }
-                        SettingsPage.UPDATES -> {
-                            val context = LocalContext.current
-                            TextButton(onClick = { AppUpdate.check(context, report = true) }) { Text("Проверить обновления") }
-                        }
-
                         SettingsPage.SUPPORT -> { if (!support) SupportService { support = true } }
-                        SettingsPage.STORAGE -> {
-                            TrashService(modId, filesRestored)
-                            CacheService(busy = index?.status != null)
-                        }
-                        SettingsPage.PRIVACY -> Text(
-                            "Проекты хранятся на телефоне. Копии уходят в «Загрузки/ModForge» и, если вы вошли в GitHub, " +
-                                "в ваш приватный репозиторий modforge-backup. Сборка на GitHub тоже отправляет туда проект. " +
-                                "Уведомления приходят через Firebase, обновления проверяются на GitHub.",
-                            Modifier.padding(16.dp),
-                        )
                         SettingsPage.ABOUT -> {
                             AboutService()
+                            Subtitle(tr("Приватность и данные", "Privacy and data"))
+                            Text(
+                                tr("Проекты хранятся на телефоне. Копии уходят в «Загрузки/ModForge» и, если вы вошли в GitHub, ", "Projects are stored on your phone. Copies go to “Download/ModForge” and, if you're signed in to GitHub, ") +
+                                    tr("в ваш приватный репозиторий modforge-backup. Сборка на GitHub тоже отправляет туда проект. ", "to your private modforge-backup repository. Building on GitHub also sends the project there. ") +
+                                    tr("Уведомления приходят через Firebase, обновления проверяются на GitHub.", "Notifications are delivered via Firebase; updates are checked on GitHub."),
+                                Modifier.padding(16.dp),
+                            )
                         }
                         }
                     }
@@ -295,16 +317,16 @@ private fun NotificationRows() {
 
     if (!allowed) {
         Text(
-            "Уведомления для ModForge выключены в системе — включите их, иначе ничего не придёт.",
+            tr("Уведомления для ModForge выключены в системе — включите их, иначе ничего не придёт.", "ModForge notifications are turned off in system settings. Turn them on or nothing will arrive."),
             Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error,
         )
-        if (Build.VERSION.SDK_INT >= 33) TextButton(onClick = { askIfNeeded() }) { Text("Разрешить") }
+        if (Build.VERSION.SDK_INT >= 33) TextButton(onClick = { askIfNeeded() }) { Text(tr("Разрешить", "Allow")) }
     }
     loaders.forEach { l ->
         SwitchRow(
-            "Новые версии: ${l.name}", "Пуш, когда выйдет новая Minecraft для ${l.name}",
+            tr("Новые версии: ${l.name}", "New versions: ${l.name}"), tr("Пуш, когда выйдет новая Minecraft для ${l.name}", "Push when a new Minecraft is out for ${l.name}"),
             checked = l.id in watched,
         ) { on ->
             prefs.setWatch(l.id, on)
@@ -315,16 +337,16 @@ private fun NotificationRows() {
         }
     }
     TextButton(onClick = { askIfNeeded(); Notifications.sample(ctx) }, modifier = Modifier.padding(horizontal = 4.dp)) {
-        Text("Показать пример уведомления")
+        Text(tr("Показать пример уведомления", "Show a sample notification"))
     }
     var test by remember { mutableStateOf(prefs.testPush) }
-    SwitchRow("Пробные пуши", "Только для проверки сервера уведомлений", checked = test) {
+    SwitchRow(tr("Пробные пуши", "Test pushes"), tr("Только для проверки сервера уведомлений", "Only for testing the notification server"), checked = test) {
         test = it
         prefs.testPush = it
         Push.sync(ctx, loaders.map { l -> l.id })
         if (it) askIfNeeded()
     }
-    SwitchRow("Загрузка MDK", "Ход и результат скачивания", checked = mdk) {
+    SwitchRow(tr("Загрузка MDK", "MDK download"), tr("Ход и результат скачивания", "Download progress and result"), checked = mdk) {
         mdk = it
         prefs.mdk = it
         if (it) askIfNeeded()
@@ -335,7 +357,7 @@ private fun NotificationRows() {
 private fun FontSizeRow(settings: AppSettings) {
     val size = settings.fontSize
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Text("Размер шрифта: $size")
+        Text(tr("Размер шрифта: $size", "Font size: $size"))
         Slider(
             value = size.toFloat(),
             onValueChange = { settings.fontSize = it.roundToInt() },
@@ -358,8 +380,8 @@ private fun SymbolsRow(settings: AppSettings) {
         OutlinedTextField(
             value = settings.symbols,
             onValueChange = { settings.symbols = it },
-            label = { Text("Кнопки над клавиатурой") },
-            supportingText = { Text("Через пробел; ⇥ или tab — отступ. Пустое поле убирает панель") },
+            label = { Text(tr("Кнопки над клавиатурой", "Keys above the keyboard")) },
+            supportingText = { Text(tr("Через пробел; ⇥ или tab — отступ. Пустое поле убирает панель", "Space-separated; ⇥ or tab inserts an indent. Leave empty to hide the bar")) },
             textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
             modifier = Modifier.fillMaxWidth(),
@@ -367,40 +389,61 @@ private fun SymbolsRow(settings: AppSettings) {
         TextButton(
             onClick = { settings.symbols = SymbolBar.DEFAULT },
             enabled = settings.symbols != SymbolBar.DEFAULT,
-        ) { Text("Вернуть стандартные") }
+        ) { Text(tr("Вернуть стандартные", "Restore defaults")) }
     }
 }
 
 @Composable
 private fun Group(title: String, pages: List<SettingsPage>, onOpen: (SettingsPage) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Text(
-        title, Modifier.padding(start = 12.dp, top = 16.dp, bottom = 8.dp),
-        style = MaterialTheme.typography.titleSmall, color = colors.primary,
+    MfSection(
+        items = pages, onClick = onOpen, headline = { it.title }, title = title, supporting = { it.sub },
+        leading = { page ->
+            Surface(shape = CircleShape, color = colors.primaryContainer) {
+                Icon(page.icon, null, Modifier.padding(10.dp).size(24.dp), tint = colors.onPrimaryContainer)
+            }
+        },
+        trailing = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) },
     )
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        pages.forEachIndexed { i, page ->
-            val top = if (i == 0) 24.dp else 6.dp
-            val bottom = if (i == pages.lastIndex) 24.dp else 6.dp
-            Surface(
-                onClick = { onOpen(page) },
-                shape = RoundedCornerShape(top, top, bottom, bottom),
-                color = colors.surfaceContainer,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Surface(shape = CircleShape, color = colors.primaryContainer) {
-                        Icon(page.icon, null, Modifier.padding(10.dp).size(24.dp), tint = colors.onPrimaryContainer)
-                    }
-                    Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
-                        Text(page.title, style = MaterialTheme.typography.titleMedium)
-                        Text(page.sub, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                    }
-                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = colors.onSurfaceVariant)
+}
+
+private fun keywords(page: SettingsPage): String = when (page) {
+    SettingsPage.APPEARANCE -> tr("язык тема тёмная светлая цвет обои анимации", "language theme dark light color wallpaper animations")
+    SettingsPage.NOTIFICATIONS -> tr("пуш обновления проверить", "push updates check")
+    SettingsPage.EDITOR -> tr("шрифт размер перенос строк символы подсказки индекс", "font size wrap symbols suggestions index")
+    SettingsPage.FILES -> tr("служебные удаление корзина кэш хранилище версии mdk", "system deletion trash cache storage versions mdk")
+    SettingsPage.GITHUB -> tr("токен репозиторий бэкап копия вход", "token repository backup sign in")
+    SettingsPage.SUPPORT -> tr("подписка ключ донат", "subscription key donate")
+    SettingsPage.ABOUT -> tr("версия приватность данные журнал ошибок", "version privacy data error log")
+}
+
+@Composable
+private fun ThemePreview() {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        shape = MaterialTheme.shapes.large, color = colors.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(tr("Пример", "Preview"), style = MaterialTheme.typography.titleMediumEmphasized)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(colors.primary, colors.secondary, colors.tertiary, colors.primaryContainer, colors.error).forEach {
+                    Surface(shape = CircleShape, color = it, modifier = Modifier.size(32.dp)) {}
                 }
+            }
+            Surface(shape = CircleShape, color = colors.primary, contentColor = colors.onPrimary) {
+                Text(tr("Собрать", "Build"), Modifier.padding(horizontal = 24.dp, vertical = 10.dp), style = MaterialTheme.typography.labelLarge)
             }
         }
     }
+}
+
+@Composable
+private fun Subtitle(text: String) {
+    Text(
+        text, Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        style = MaterialTheme.typography.titleSmallEmphasized, color = MaterialTheme.colorScheme.primary,
+    )
 }
 
 @Composable
@@ -416,6 +459,51 @@ private fun SwitchRow(title: String, sub: String, checked: Boolean, enabled: Boo
             Text(title)
             Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(checked, onCheckedChange = null, enabled = enabled)
+        Switch(
+            checked, onCheckedChange = null, enabled = enabled,
+            thumbContent = { Icon(if (checked) Icons.Rounded.Check else Icons.Rounded.Close, null, Modifier.size(SwitchDefaults.IconSize)) },
+        )
     }
+}
+
+@Composable
+private fun LanguageRows(settings: AppSettings) {
+    val context = LocalContext.current
+    var askRestart by rememberSaveable { mutableStateOf(false) }
+    val device = android.content.res.Resources.getSystem().configuration.locales[0].language
+    Text("Язык / Language", Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.titleSmallEmphasized)
+    Column(Modifier.selectableGroup()) {
+        AppLanguage.values().forEach { language ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .selectable(settings.language == language, role = Role.RadioButton) {
+                        settings.language = language
+                        askRestart = L10n.resolve(language.name, device) != L10n.en
+                    }
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(selected = settings.language == language, onClick = null)
+                Text(language.title)
+            }
+        }
+    }
+    if (askRestart) {
+        val english = L10n.resolve(settings.language.name, device)
+        AlertDialog(
+            onDismissRequest = { askRestart = false },
+            title = { Text(if (english) "Restart ModForge?" else "Перезапустить ModForge?") },
+            text = { Text(if (english) "The language changes after a restart." else "Язык сменится после перезапуска.") },
+            confirmButton = { TextButton(onClick = { restartApp(context) }) { Text(if (english) "Restart" else "Перезапустить") } },
+            dismissButton = { TextButton(onClick = { askRestart = false }) { Text(if (english) "Later" else "Позже") } },
+        )
+    }
+}
+
+internal fun restartApp(context: android.content.Context) {
+    val component = context.packageManager.getLaunchIntentForPackage(context.packageName)?.component ?: return
+    context.startActivity(android.content.Intent.makeRestartActivityTask(component))
+    Runtime.getRuntime().exit(0)
 }

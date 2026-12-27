@@ -1,5 +1,6 @@
 package dev.modforge.build
 
+import dev.modforge.tr
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -51,7 +52,6 @@ class BuildService : Service() {
                     .distinctUntilChanged()
                     .collect { s ->
                         if (s.phase == BuildPhase.Running) {
-
                             val newStep = s.step.isNotBlank() && s.step != shownStep
                             if (newStep) shownStep = s.step
                             nm.notify(BuildNotifier.ID_PROGRESS, BuildNotifier.progress(this@BuildService, ui, BuildController.modId, alert = newStep))
@@ -84,21 +84,20 @@ object BuildNotifier {
     fun ensureChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
-            NotificationChannel(CH_PROGRESS, "Ход сборки", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Прогресс сборки мода на GitHub"
+            NotificationChannel(CH_PROGRESS, tr("Ход сборки", "Build progress"), NotificationManager.IMPORTANCE_HIGH).apply {
+                description = tr("Прогресс сборки мода на GitHub", "Progress of the mod build on GitHub")
                 setShowBadge(false)
             },
         )
         nm.createNotificationChannel(
-            NotificationChannel(CH_RESULT, "Итог сборки", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Мод собран или сборка не удалась"
+            NotificationChannel(CH_RESULT, tr("Итог сборки", "Build result"), NotificationManager.IMPORTANCE_HIGH).apply {
+                description = tr("Мод собран или сборка не удалась", "Mod built or build failed")
                 enableVibration(true)
             },
         )
     }
 
     internal fun openApp(ctx: Context, modId: String? = null): PendingIntent {
-
         val i = Intent(ctx, dev.modforge.MainActivity::class.java)
             .apply { flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP }
         if (modId != null) i.putExtra(OpenBuild.EXTRA, modId)
@@ -114,8 +113,8 @@ object BuildNotifier {
         )
         return NotificationCompat.Builder(ctx, CH_PROGRESS).setPriority(NotificationCompat.PRIORITY_HIGH).setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setSmallIcon(R.drawable.ic_stat_build)
-            .setContentTitle("Сборка мода $modId")
-            .setContentText(ui.currentStep.ifBlank { "Подготовка" })
+            .setContentTitle(tr("Сборка мода $modId", "Building mod $modId"))
+            .setContentText(ui.currentStep.ifBlank { tr("Подготовка", "Preparing") })
             .setSubText("$pct%")
             .setProgress(100, pct, ui.stepList.isEmpty())
             .setWhen(ui.startedAt.takeIf { it > 0 } ?: System.currentTimeMillis())
@@ -125,20 +124,21 @@ object BuildNotifier {
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(openApp(ctx))
-            .addAction(0, "Остановить", stop)
+            .addAction(0, tr("Остановить", "Stop"), stop)
             .build()
     }
 
     fun result(ctx: Context, ui: BuildUiState, modId: String): Notification {
         val ok = ui.phase == BuildPhase.Success
-        val text = if (ok) ui.outcome?.jars?.joinToString { it.name } ?: modId
-        else ui.outcome?.failure ?: ui.error ?: "Сборка не удалась"
+        val text = if (ok) ui.savedTo?.let { tr("Сохранено: $it", "Saved: $it") }
+            ?: tr("Jar не сохранён в «Загрузки»: откройте окно сборки и сохраните вручную", "Jar wasn't saved to Downloads: open the build window and save it manually")
+        else ui.outcome?.failure ?: ui.error ?: tr("Сборка не удалась", "Build failed")
         val took = formatElapsed(ui.endedAt - ui.startedAt)
         return NotificationCompat.Builder(ctx, CH_RESULT)
             .setSmallIcon(R.drawable.ic_stat_build)
-            .setContentTitle(if (ok) "Мод собран" else "Сборка не удалась")
+            .setContentTitle(if (ok) tr("Мод собран", "Mod built") else tr("Сборка не удалась", "Build failed"))
             .setContentText(text)
-            .setSubText("за $took")
+            .setSubText(tr("за $took", "in $took"))
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setWhen(ui.endedAt)
             .setPriority(NotificationCompat.PRIORITY_HIGH)

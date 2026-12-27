@@ -1,7 +1,6 @@
 package dev.modforge.support
 
 object SupportConfig {
-
     val WALLET = ""
 
     val BOT_USERNAME = "ModForgeBot"

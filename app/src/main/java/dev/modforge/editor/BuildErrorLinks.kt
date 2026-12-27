@@ -77,7 +77,6 @@ object BuildErrorLinks {
         val segs = raw.replace('\\', '/').removePrefix("file://").split('/').filter { it.isNotEmpty() && it != "." }
         if (segs.isEmpty() || ".." in segs) return null
         val base = runCatching { root.canonicalFile }.getOrNull() ?: return null
-
         for (i in segs.indices) {
             val tail = segs.subList(i, segs.size)
             if (tail.size < 2) break
@@ -85,7 +84,6 @@ object BuildErrorLinks {
             val f = File(base, rel)
             if (f.isFile && isInside(base, f)) return rel
         }
-
         val found = ArrayList<String>(2)
         walk(base, "", segs.last(), found, intArrayOf(WALK_BUDGET))
         return found.singleOrNull()

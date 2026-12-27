@@ -1,5 +1,6 @@
 package dev.modforge.generator
 
+import dev.modforge.tr
 import dev.modforge.data.Mc
 import java.util.Locale
 
@@ -9,11 +10,9 @@ data class MobDraft(
     val health: Float = 20f,
     val damage: Float = 3f,
     val speed: Float = 0.25f,
-
     val drop: String = "",
     val dropMin: Int = 0,
     val dropMax: Int = 2,
-
     val spawnWeight: Int = 20,
     val groupMin: Int = 1,
     val groupMax: Int = 3,
@@ -42,7 +41,6 @@ object MobWriter {
         val fabric = loader == "fabric" || loader == "quilt"
         val yarn = fabric && c.mappingId != "mojmap" && at("26.0").not()
         fun at(v: String) = Mc.compare(c.mcVersion, v) >= 0
-
         val states = at("1.21.2")
         val rl get() = if (yarn) "Identifier" else Mc.idClass(c.mcVersion)
         val rlImport get() = if (yarn) "net.minecraft.util.Identifier" else "net.minecraft.resources.$rl"
@@ -54,24 +52,24 @@ object MobWriter {
     }
 
     fun validate(d: MobDraft): String? {
-        if (!NAME.matches(d.name)) return "Имя: a-z, 0-9, _; начинается с буквы (до 41 символа)"
-        if (d.health !in 1f..1024f) return "Здоровье от 1 до 1024"
-        if (d.damage !in 0f..2048f) return "Урон от 0 до 2048"
-        if (d.speed !in 0f..2f) return "Скорость от 0 до 2"
+        if (!NAME.matches(d.name)) return tr("Имя: a-z, 0-9, _; начинается с буквы (до 41 символа)", "Name: a-z, 0-9, _; starts with a letter (up to 41 characters)")
+        if (d.health !in 1f..1024f) return tr("Здоровье от 1 до 1024", "Health must be 1 to 1024")
+        if (d.damage !in 0f..2048f) return tr("Урон от 0 до 2048", "Damage must be 0 to 2048")
+        if (d.speed !in 0f..2f) return tr("Скорость от 0 до 2", "Speed must be 0 to 2")
         if (d.drop.isNotBlank()) {
-            RecipeWriter.checkId(d.drop, allowTag = false)?.let { return "Дроп: $it" }
-            if (d.dropMin !in 0..64 || d.dropMax !in 1..64 || d.dropMax < d.dropMin) return "Количество дропа: 0–64, максимум не меньше минимума"
+            RecipeWriter.checkId(d.drop, allowTag = false)?.let { return tr("Дроп: $it", "Drop: $it") }
+            if (d.dropMin !in 0..64 || d.dropMax !in 1..64 || d.dropMax < d.dropMin) return tr("Количество дропа: 0–64, максимум не меньше минимума", "Drop amount: 0–64, max not less than min")
         }
-        if (d.spawnWeight !in 0..1000) return "Частота спавна от 0 до 1000"
-        if (d.groupMin !in 1..16 || d.groupMax !in 1..16 || d.groupMax < d.groupMin) return "Размер стаи: 1–16, максимум не меньше минимума"
+        if (d.spawnWeight !in 0..1000) return tr("Частота спавна от 0 до 1000", "Spawn weight must be 0 to 1000")
+        if (d.groupMin !in 1..16 || d.groupMax !in 1..16 || d.groupMax < d.groupMin) return tr("Размер стаи: 1–16, максимум не меньше минимума", "Group size: 1–16, max not less than min")
         return null
     }
 
     fun unsupported(c: RegContext): String? {
-        if (!RegistryWriter.supports(c.loaderId)) return "Загрузчик ${c.loaderId} не поддержан"
-        if (Mc.compare(c.mcVersion, "1.20.1") < 0) return "Мобы поддерживаются с 1.20.1"
+        if (!RegistryWriter.supports(c.loaderId)) return tr("Загрузчик ${c.loaderId} не поддержан", "Loader ${c.loaderId} is not supported")
+        if (Mc.compare(c.mcVersion, "1.20.1") < 0) return tr("Мобы поддерживаются с 1.20.1", "Mobs are supported from 1.20.1")
         val e = Env(c, "x")
-        if (e.yarn && e.states) return "Для мобов на Fabric ${c.mcVersion} создайте проект с маппингами Mojang: имена Yarn для этой версии не проверены"
+        if (e.yarn && e.states) return tr("Для мобов на Fabric ${c.mcVersion} создайте проект с маппингами Mojang: имена Yarn для этой версии не проверены", "For mobs on Fabric ${c.mcVersion}, create a project with Mojang mappings: Yarn names are unverified for this version")
         return null
     }
 
@@ -94,11 +92,11 @@ object MobWriter {
     fun build(c: RegContext, d: MobDraft, model: BbModel, mainRel: String, mainSrc: String, central: String?, metadata: String?): MobPlan {
         validate(d)?.let { throw IllegalArgumentException(it) }
         unsupported(c)?.let { throw IllegalArgumentException(it) }
-        val pkg = PACKAGE.find(mainSrc)?.groupValues?.get(1) ?: throw IllegalArgumentException("В главном классе нет строки package")
+        val pkg = PACKAGE.find(mainSrc)?.groupValues?.get(1) ?: throw IllegalArgumentException(tr("В главном классе нет строки package", "The main class has no package line"))
         val e = Env(c, pkg)
         val old = specs(central)
-        require(old.none { it.d.name == d.name }) { "Моб «${d.name}» уже есть" }
-        require(central == null || old.isNotEmpty()) { "ModMobs.java уже есть, но создан не конструктором — переименуйте его" }
+        require(old.none { it.d.name == d.name }) { tr("Моб «${d.name}» уже есть", "Mob “${d.name}” already exists") }
+        require(central == null || old.isNotEmpty()) { tr("ModMobs.java уже есть, но создан не конструктором — переименуйте его", "ModMobs.java exists but wasn't created by the builder — rename it") }
         val (w, h) = model.size()
         val spec = Spec(d, w, h)
         val all = old + spec
@@ -132,14 +130,14 @@ object MobWriter {
         if (e.fabric) {
             val path = "src/main/resources/${c.loaderId}.mod.json"
             val entry = "$pkg.client.ModMobsClient"
-            if (metadata == null) notes += "Не найден $path: добавьте $entry в клиентские точки входа"
+            if (metadata == null) notes += tr("Не найден $path: добавьте $entry в клиентские точки входа", "$path not found: add $entry to the client entrypoints")
             else if (entry !in metadata) {
                 val out = addClientEntry(metadata, c.loaderId == "quilt", entry)
-                if (out == null) notes += "Добавьте $entry в клиентские точки входа $path" else updates += GeneratedFile(path, out)
+                if (out == null) notes += tr("Добавьте $entry в клиентские точки входа $path", "Add $entry to the client entrypoints in $path") else updates += GeneratedFile(path, out)
             }
-            if (c.loaderId == "quilt") notes += "Quilt: нужен Quilted Fabric API (он уже есть в шаблоне проекта)"
+            if (c.loaderId == "quilt") notes += tr("Quilt: нужен Quilted Fabric API (он уже есть в шаблоне проекта)", "Quilt: Quilted Fabric API is required (already in the project template)")
         }
-        if (model.texture == null) notes += "В модели нет вшитой текстуры: положите PNG в textures/entity/${d.name}.png"
+        if (model.texture == null) notes += tr("В модели нет вшитой текстуры: положите PNG в textures/entity/${d.name}.png", "The model has no embedded texture: put a PNG at textures/entity/${d.name}.png")
         return MobPlan(files, updates, "src/main/resources/assets/${c.modId}/textures/entity/${d.name}.png", notes)
     }
 
@@ -283,7 +281,6 @@ $target    }
             else listOf(-(b.origin[0] - parent[0]), -(b.origin[1] - parent[1]), b.origin[2] - parent[2])
             val name = unique(b.name)
             val (turned, flat) = b.cubes.partition { c -> c.rotation.any { it != 0f } }
-
             val extra = turned.map { c ->
                 val p = listOf(-(c.origin[0] - b.origin[0]), -(c.origin[1] - b.origin[1]), c.origin[2] - b.origin[2])
                 Part(unique("${name}_cube"), p, rad(c.rotation), listOf(box(c, c.origin)), emptyList())
@@ -490,7 +487,7 @@ $methods}
 """)
     }
 
-    private fun header(all: List<Spec>) = "// Файл пересоздаётся конструктором мобов. Строки // mob: — его память, не удаляйте их.\n" +
+    private fun header(all: List<Spec>) = tr("// Файл пересоздаётся конструктором мобов. Строки // mob: — его память, не удаляйте их.\n", "// This file is regenerated by the mob builder. The // mob: lines are its memory, don't delete them.\n") +
         all.joinToString("\n") { it.mark() } + "\n"
 
     private fun centralFabric(e: Env, all: List<Spec>): String {
@@ -543,7 +540,6 @@ $methods}
             imports += listOf("net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry", "net.minecraft.client.renderer.entity.EntityRenderers")
             layers = "ModelLayerRegistry"
             renderers = "EntityRenderers"
-
             if (e.at("26.4")) imports += "net.minecraft.client.core.registries.BuiltInClientRegistries"
         } else {
             imports += listOf("net.fabricmc.fabric.api.client.rendering.v1.EntityModelLayerRegistry", "net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry")
@@ -580,7 +576,6 @@ $methods}
                 imports += "net.neoforged.fml.common.Mod"
                 name = "Mod.EventBusSubscriber"
             }
-
             if (!e.at("1.21.9")) args += "bus = $name.Bus.MOD"
         }
         return "@$name(${args.joinToString(", ")})" to imports

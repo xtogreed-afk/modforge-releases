@@ -1,5 +1,7 @@
 package dev.modforge.ui.home
 
+import androidx.compose.material3.ButtonDefaults
+import dev.modforge.tr
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -22,7 +24,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.*
 
 private enum class Docs(val title: String, val repo: String) {
-    FABRIC("Fabric / Quilt", "FabricMC/fabric-docs"),
+    FABRIC("Fabric", "FabricMC/fabric-docs"),
     NEOFORGE("NeoForge", "neoforged/Documentation"),
     FORGE("Forge", "MinecraftForge/Documentation");
 
@@ -104,7 +106,7 @@ private fun codeBlocks(docs: Docs, ref: String, path: String): List<String> {
     }.filter { it.isNotBlank() }.toList()
 }
 
-private const val LOADING = "Загружаю…"
+private val LOADING = tr("Загружаю…", "Loading…")
 
 private object DocsState {
     val docs = mutableStateOf(Docs.FABRIC)
@@ -124,10 +126,9 @@ internal fun OnlineTemplates() {
     var docs by DocsState.docs
     val repo = (LocalContext.current.applicationContext as ModForgeApp).repo
     val matrix by repo.matrixFlow.collectAsState()
-
     val versions = remember(matrix, docs) {
         val ids = when (docs) {
-            Docs.FABRIC -> listOf("fabric", "quilt")
+            Docs.FABRIC -> listOf("fabric")
             Docs.NEOFORGE -> listOf("neoforge")
             Docs.FORGE -> listOf("forge")
         }
@@ -144,7 +145,6 @@ internal fun OnlineTemplates() {
     var opened by DocsState.opened
     var code by DocsState.code
     var status by DocsState.status
-
     DisposableEffect(Unit) { onDispose { if (status == LOADING) status = "" } }
 
     fun <T> load(work: () -> T, done: (T) -> Unit) {
@@ -152,7 +152,7 @@ internal fun OnlineTemplates() {
         scope.launch {
             runCatching { withContext(Dispatchers.IO) { work() } }
                 .onSuccess { status = ""; done(it) }
-                .onFailure { status = "Не удалось загрузить: ${it.message}" }
+                .onFailure { status = tr("Не удалось загрузить: ${it.message}", "Couldn't load: ${it.message}") }
         }
     }
 
@@ -163,7 +163,7 @@ internal fun OnlineTemplates() {
             }
         }
         Box {
-            OutlinedButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth()) { Text("Версия игры: $version") }
+            OutlinedButton(shapes = ButtonDefaults.shapes(), onClick = { menu = true }, modifier = Modifier.fillMaxWidth()) { Text(tr("Версия игры: $version", "Game version: $version")) }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 versions.forEach { v ->
                     DropdownMenuItem(
@@ -180,25 +180,24 @@ internal fun OnlineTemplates() {
             place = null
             val v = version
             load({ find(d, v, query) }) { (at, found) ->
-
                 if (d == docs && v == (chosen ?: versions.firstOrNull())) {
                     place = at
                     pages = found
-                    if (found.isEmpty()) status = "Ничего не найдено"
+                    if (found.isEmpty()) status = tr("Ничего не найдено", "Nothing found")
                 }
             }
         }
         OutlinedTextField(
-            query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("меч, броня, еда, блок…") },
+            query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("меч, броня, еда, блок…", "tool, armor, food, block…")) },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { if (query.isNotBlank()) search() }),
         )
-        Button(enabled = query.isNotBlank(), onClick = search) { Text("Найти") }
+        Button(enabled = query.isNotBlank(), onClick = search) { Text(tr("Найти", "Search")) }
         if (status.isNotEmpty()) Text(status, style = MaterialTheme.typography.bodySmall)
         place?.let {
             Text(
-                if (it.exact) "Документация для ${it.shown}"
-                else "Для $version отдельной документации нет — показана для ${it.shown}. Код может потребовать правок.",
+                if (it.exact) tr("Документация для ${it.shown}", "Documentation for ${it.shown}")
+                else tr("Для $version отдельной документации нет — показана для ${it.shown}. Код может потребовать правок.", "No separate docs for $version, showing ${it.shown}. The code may need changes."),
                 style = MaterialTheme.typography.bodySmall,
                 color = if (it.exact) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
             )
@@ -209,10 +208,10 @@ internal fun OnlineTemplates() {
                 val d = docs
                 opened = path
                 code = emptyList()
-                load({ codeBlocks(d, at.ref, path) }) { code = it; if (it.isEmpty()) status = "На странице нет кода" }
+                load({ codeBlocks(d, at.ref, path) }) { code = it; if (it.isEmpty()) status = tr("На странице нет кода", "No code on this page") }
             }) { Text(path.removePrefix(at.root).removeSuffix(".md")) }
             if (opened == path) {
-                TextButton(onClick = { browser.openUri("https://github.com/${docs.repo}/blob/${at.ref}/$path") }) { Text("Открыть страницу целиком") }
+                TextButton(onClick = { browser.openUri("https://github.com/${docs.repo}/blob/${at.ref}/$path") }) { Text(tr("Открыть страницу целиком", "Open full page")) }
                 code.forEach { CodeBlock(it) }
             }
         }

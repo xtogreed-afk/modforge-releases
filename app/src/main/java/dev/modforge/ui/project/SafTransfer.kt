@@ -1,5 +1,6 @@
 package dev.modforge.ui.project
 
+import dev.modforge.tr
 import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
@@ -32,7 +33,7 @@ object SafTransfer {
             progress(i + 1)
             try {
                 val name = displayName(context, uri)
-                val input = context.contentResolver.openInputStream(uri) ?: throw IOException("Не удалось открыть «$name»")
+                val input = context.contentResolver.openInputStream(uri) ?: throw IOException(tr("Не удалось открыть «$name»", "Couldn't open “$name”"))
                 input.use { FileOps.importFile(root, dir, name, it) { job.ensureActive() } }
                 done++
             } catch (e: CancellationException) {
@@ -52,7 +53,7 @@ object SafTransfer {
         val resolver = context.contentResolver
         val plan = FileOps.exportPlan(root, rels)
         val total = plan.count { it.file.isFile }
-        if (plan.isEmpty()) throw IOException("Выгружать нечего")
+        if (plan.isEmpty()) throw IOException(tr("Выгружать нечего", "Nothing to export"))
 
         var top = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
         if (wrapper != null) top = create(resolver, top, wrapper, isDir = true)
@@ -69,10 +70,9 @@ object SafTransfer {
             }
             val doc = create(resolver, parent, name, isDir = false)
             try {
-                val out = resolver.openOutputStream(doc) ?: throw IOException("Не удалось записать «$name»")
+                val out = resolver.openOutputStream(doc) ?: throw IOException(tr("Не удалось записать «$name»", "Couldn't write “$name”"))
                 out.use { o -> item.file.inputStream().use { FileOps.copyChecked(it, o) { job.ensureActive() } } }
             } catch (e: Exception) {
-
                 runCatching { DocumentsContract.deleteDocument(resolver, doc) }
                 throw e
             }
@@ -82,9 +82,8 @@ object SafTransfer {
     }
 
     private fun create(resolver: ContentResolver, parent: Uri, name: String, isDir: Boolean): Uri {
-
         val mime = if (isDir) DocumentsContract.Document.MIME_TYPE_DIR else "application/octet-stream"
         return DocumentsContract.createDocument(resolver, parent, mime, name)
-            ?: throw IOException("Не удалось создать «$name» в выбранной папке")
+            ?: throw IOException(tr("Не удалось создать «$name» в выбранной папке", "Couldn't create “$name” in the chosen folder"))
     }
 }

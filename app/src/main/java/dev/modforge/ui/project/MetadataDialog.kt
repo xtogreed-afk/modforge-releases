@@ -1,5 +1,10 @@
 package dev.modforge.ui.project
 
+import dev.modforge.ui.components.MfDraft
+import dev.modforge.ui.components.MfBottomAction
+import androidx.compose.foundation.layout.fillMaxSize
+import dev.modforge.ui.components.MfScreen
+import dev.modforge.tr
 import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -47,10 +52,8 @@ fun MetadataDialog(
     loaderId: String,
     modId: String,
     initial: ModMeta,
-
     currentIcon: ByteArray?,
     onDismiss: () -> Unit,
-
     onSave: (ModMeta, ByteArray?) -> String?,
 ) {
     val context = LocalContext.current
@@ -76,7 +79,7 @@ fun MetadataDialog(
         val bytes = runCatching {
             context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
         }.getOrNull()
-        val problem = if (bytes == null) "Не удалось прочитать файл" else MetaWriter.checkIcon(bytes)
+        val problem = if (bytes == null) tr("Не удалось прочитать файл", "Couldn't read the file") else MetaWriter.checkIcon(bytes)
         if (problem != null) {
             iconError = problem
         } else {
@@ -104,73 +107,73 @@ fun MetadataDialog(
     val problem = MetaWriter.validate(loaderId, meta, initial)
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        ToolSurface(onDismiss) {
+        MfScreen(tr("Метаданные мода", "Mod metadata"), onDismiss, subtitle = tr("Описание, значок и зависимости", "Description, icon and dependencies")) { insets ->
+            MfDraft(name, description, authors, license, homepage, sources, issues, environment, icon, newIcon, iconError, deps)
             Column(
-                Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+                Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text("Метаданные мода", style = MaterialTheme.typography.titleLarge)
                 Text(MetaWriter.path(loaderId).removePrefix("src/main/resources/"), style = MaterialTheme.typography.bodySmall)
 
                 OutlinedTextField(
                     value = name, onValueChange = { name = it; error = null },
-                    label = { Text("Название") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    label = { Text(tr("Название", "Name")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
                     value = description, onValueChange = { description = it; error = null },
-                    label = { Text("Описание") }, minLines = 2, modifier = Modifier.fillMaxWidth(),
+                    label = { Text(tr("Описание", "Description")) }, minLines = 2, modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
                     value = authors, onValueChange = { authors = it; error = null },
-                    label = { Text("Авторы через запятую") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    label = { Text(tr("Авторы через запятую", "Authors, comma-separated")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
                     value = license, onValueChange = { license = it; error = null },
-                    label = { Text("Лицензия") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    label = { Text(tr("Лицензия", "License")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
                     value = homepage, onValueChange = { homepage = it; error = null },
-                    label = { Text("Сайт") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    label = { Text(tr("Сайт", "Website")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
                 if (MetaWriter.hasSources(loaderId)) {
                     OutlinedTextField(
                         value = sources, onValueChange = { sources = it; error = null },
-                        label = { Text("Исходники") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        label = { Text(tr("Исходники", "Source code")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     )
                 }
                 OutlinedTextField(
                     value = issues, onValueChange = { issues = it; error = null },
-                    label = { Text("Баг-трекер") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    label = { Text(tr("Баг-трекер", "Issue tracker")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
 
                 if (MetaWriter.hasEnvironment(loaderId)) {
-                    Text("Где работает мод", style = MaterialTheme.typography.labelLarge)
+                    Text(tr("Где работает мод", "Where the mod runs"), style = MaterialTheme.typography.labelLarge)
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("*" to "Везде", "client" to "Только клиент", "server" to "Только сервер").forEach { (v, label) ->
+                        listOf("*" to tr("Везде", "Both sides"), "client" to tr("Только клиент", "Client only"), "server" to tr("Только сервер", "Server only")).forEach { (v, label) ->
                             FilterChip(selected = environment == v, onClick = { environment = v; error = null }, label = { Text(label) })
                         }
                     }
                 }
 
-                Text("Значок мода", style = MaterialTheme.typography.labelLarge)
+                Text(tr("Значок мода", "Mod icon"), style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (shownIcon != null && icon.isNotBlank()) {
                         Image(shownIcon, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.size(64.dp))
                     }
                     Column {
                         Row {
-                            TextButton(onClick = { picker.launch(arrayOf("image/png")) }) { Text("Выбрать PNG") }
-                            if (icon.isNotBlank()) TextButton(onClick = { icon = ""; newIcon = null; error = null }) { Text("Убрать") }
+                            TextButton(onClick = { picker.launch(arrayOf("image/png")) }) { Text(tr("Выбрать PNG", "Choose PNG")) }
+                            if (icon.isNotBlank()) TextButton(onClick = { icon = ""; newIcon = null; error = null }) { Text(tr("Убрать", "Remove")) }
                         }
                         Text(
-                            if (icon.isBlank()) "Значка нет. Нужен квадратный PNG, лучше 128×128" else icon,
+                            if (icon.isBlank()) tr("Значка нет. Нужен квадратный PNG, лучше 128×128", "No icon. Use a square PNG, ideally 128×128") else icon,
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
                 }
                 iconError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
 
-                Text("Зависимости", style = MaterialTheme.typography.labelLarge)
+                Text(tr("Зависимости", "Dependencies"), style = MaterialTheme.typography.labelLarge)
                 deps.forEachIndexed { index, d ->
                     val locked = d.id in core
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -183,12 +186,12 @@ fun MetadataDialog(
                             OutlinedTextField(
                                 value = d.versions,
                                 onValueChange = { v -> deps = deps.toMutableList().also { it[index] = d.copy(versions = v) }; error = null },
-                                label = { Text("Версия") }, singleLine = true, modifier = Modifier.weight(1f),
+                                label = { Text(tr("Версия", "Version")) }, singleLine = true, modifier = Modifier.weight(1f),
                             )
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (locked) {
-                                Text("Обязательна для запуска", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                                Text(tr("Обязательна для запуска", "Required to launch"), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                             } else {
                                 Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     kinds.forEach { k ->
@@ -199,12 +202,12 @@ fun MetadataDialog(
                                         )
                                     }
                                 }
-                                TextButton(onClick = { deps = deps.toMutableList().also { it.removeAt(index) }; error = null }) { Text("Удалить") }
+                                TextButton(onClick = { deps = deps.toMutableList().also { it.removeAt(index) }; error = null }) { Text(tr("Удалить", "Delete")) }
                             }
                         }
                     }
                 }
-                Text("Добавить", style = MaterialTheme.typography.bodySmall)
+                Text(tr("Добавить", "Add"), style = MaterialTheme.typography.bodySmall)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     MetaWriter.commonDeps(loaderId).filter { (id, _) -> deps.none { it.id == id } }.forEach { (id, v) ->
                         AssistChip(
@@ -214,20 +217,14 @@ fun MetadataDialog(
                     }
                     AssistChip(
                         onClick = { deps = deps + MetaDep("", "*", DepKind.REQUIRED); error = null },
-                        label = { Text("Другая…", fontSize = 12.sp) },
+                        label = { Text(tr("Другая…", "Other…"), fontSize = 12.sp) },
                     )
                 }
 
                 val shown = error ?: problem
                 if (shown != null) Text(shown, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
 
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text("Отмена") }
-                    TextButton(
-                        enabled = problem == null,
-                        onClick = { error = onSave(meta, newIcon) },
-                    ) { Text("Сохранить") }
-                }
+                MfBottomAction(tr("Сохранить", "Save"), enabled = problem == null) { error = onSave(meta, newIcon) }
             }
         }
     }

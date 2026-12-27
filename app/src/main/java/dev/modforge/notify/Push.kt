@@ -14,6 +14,7 @@ object Push {
         runCatching {
             val fcm = FirebaseMessaging.getInstance()
             fcm.subscribeToTopic("app_update")
+            fcm.unsubscribeFromTopic("mc_quilt")
             loaderIds.forEach { id ->
                 if (prefs.watches(id)) fcm.subscribeToTopic("mc_$id") else fcm.unsubscribeFromTopic("mc_$id")
             }

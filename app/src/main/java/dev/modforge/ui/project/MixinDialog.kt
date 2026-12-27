@@ -1,5 +1,10 @@
 package dev.modforge.ui.project
 
+import dev.modforge.ui.components.MfDraft
+import dev.modforge.ui.components.MfBottomAction
+import androidx.compose.foundation.layout.fillMaxSize
+import dev.modforge.ui.components.MfScreen
+import dev.modforge.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -8,7 +13,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
@@ -55,7 +59,7 @@ private fun MixinCode(text: String) {
         lineHeight = 16.sp,
         softWrap = false,
         modifier = Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(MaterialTheme.shapes.small)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .horizontalScroll(rememberScrollState())
             .padding(10.dp),
@@ -73,7 +77,6 @@ fun MixinDialog(
     mappingId: String?,
     basePackage: String,
     index: ClassIndex?,
-
     indexReal: Boolean,
     fileExists: (String) -> Boolean,
     readFile: (String) -> String?,
@@ -152,10 +155,10 @@ fun MixinDialog(
 
     val problem: String? = when {
         unsupported != null -> unsupported
-        targetName.isEmpty() -> "Укажите целевой класс"
+        targetName.isEmpty() -> tr("Укажите целевой класс", "Enter the target class")
         validation != null -> validation
         planError != null -> planError
-        existsPath != null -> "Файл уже есть: $existsPath"
+        existsPath != null -> tr("Файл уже есть: $existsPath", "File already exists: $existsPath")
         else -> null
     }
 
@@ -167,12 +170,12 @@ fun MixinDialog(
     }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        ToolSurface(onDismiss) {
+        MfScreen(tr("Шаблоны Mixin", "Mixin templates"), onDismiss, subtitle = tr("Изменение кода игры", "Change the game code")) { insets ->
+            MfDraft(kind, client, target, customName, method, paramsText, returns, isStatic, argIndex, field, fieldType, fieldFinal, withSetter)
             Column(
-                Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+                Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text("Шаблоны Mixin", style = MaterialTheme.typography.titleLarge)
 
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     MixinKind.values().forEach { k ->
@@ -182,21 +185,21 @@ fun MixinDialog(
                 Text(kind.hint, style = MaterialTheme.typography.bodySmall)
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = !client, onClick = { client = false; error = null }, label = { Text("Везде") })
-                    FilterChip(selected = client, onClick = { client = true; error = null }, label = { Text("Только клиент") })
+                    FilterChip(selected = !client, onClick = { client = false; error = null }, label = { Text(tr("Везде", "Both sides")) })
+                    FilterChip(selected = client, onClick = { client = true; error = null }, label = { Text(tr("Только клиент", "Client only")) })
                 }
 
                 OutlinedTextField(
                     value = target,
                     onValueChange = { target = it; error = null },
-                    label = { Text("Целевой класс (полное имя)") },
+                    label = { Text(tr("Целевой класс (полное имя)", "Target class (full name)")) },
                     supportingText = {
                         Text(
                             when {
-                                info != null -> "Найден в индексе Minecraft"
+                                info != null -> tr("Найден в индексе Minecraft", "Found in the Minecraft index")
                                 indexReal && targetName.isNotEmpty() && MixinWriter.checkTarget(targetName) == null ->
-                                    "Нет в индексе: имена зависят от маппингов (${mappingId ?: "Mojang"})"
-                                else -> "Например net.minecraft.world.entity.player.Player"
+                                    tr("Нет в индексе: имена зависят от маппингов (${mappingId ?: "Mojang"})", "Not in index: names depend on mappings (${mappingId ?: "Mojang"})")
+                                else -> tr("Например net.minecraft.world.entity.player.Player", "E.g. net.minecraft.world.entity.player.Player")
                             },
                         )
                     },
@@ -218,7 +221,7 @@ fun MixinDialog(
                 OutlinedTextField(
                     value = customName,
                     onValueChange = { customName = it; error = null },
-                    label = { Text("Имя класса миксина") },
+                    label = { Text(tr("Имя класса миксина", "Mixin class name")) },
                     placeholder = { Text(defaultName) },
                     supportingText = { Text(MixinWriter.packageOf(basePackage, client) + "." + className) },
                     singleLine = true,
@@ -228,7 +231,7 @@ fun MixinDialog(
                 if (kind == MixinKind.ACCESSOR) {
                     OutlinedTextField(
                         value = field, onValueChange = { field = it; error = null },
-                        label = { Text("Поле") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        label = { Text(tr("Поле", "Field")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     )
                     val fieldHints = fields.filter { field.isBlank() || it.name.contains(field.trim(), ignoreCase = true) }.take(12)
                     if (fieldHints.isNotEmpty()) {
@@ -244,15 +247,15 @@ fun MixinDialog(
                     }
                     OutlinedTextField(
                         value = fieldType, onValueChange = { fieldType = it; error = null },
-                        label = { Text("Тип поля") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        label = { Text(tr("Тип поля", "Field type")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     )
-                    MixinCheck(withSetter, "Ещё и запись (setter)") { withSetter = it; error = null }
-                    MixinCheck(fieldFinal, "Поле final (добавить @Mutable к setter)") { fieldFinal = it; error = null }
+                    MixinCheck(withSetter, tr("Ещё и запись (setter)", "Also write access (setter)")) { withSetter = it; error = null }
+                    MixinCheck(fieldFinal, tr("Поле final (добавить @Mutable к setter)", "Field is final (add @Mutable to setter)")) { fieldFinal = it; error = null }
                 } else {
                     OutlinedTextField(
                         value = method, onValueChange = { method = it; error = null },
-                        label = { Text("Метод") },
-                        supportingText = { Text("Имя в маппингах проекта; <init> — конструктор") },
+                        label = { Text(tr("Метод", "Method")) },
+                        supportingText = { Text(tr("Имя в маппингах проекта; <init> — конструктор", "Name in project mappings; <init> is the constructor")) },
                         singleLine = true, modifier = Modifier.fillMaxWidth(),
                     )
                     val methodHints = methods.filter { method.isBlank() || it.name.contains(method.trim(), ignoreCase = true) }.take(12)
@@ -276,16 +279,16 @@ fun MixinDialog(
                     }
                     OutlinedTextField(
                         value = paramsText, onValueChange = { paramsText = it; argIndex = 0; error = null },
-                        label = { Text("Параметры метода") },
-                        supportingText = { Text("Тип имя, Тип имя — как в методе; пусто, если параметров нет") },
+                        label = { Text(tr("Параметры метода", "Method parameters")) },
+                        supportingText = { Text(tr("Тип имя, Тип имя — как в методе; пусто, если параметров нет", "Type name, Type name, as in the method; empty if none")) },
                         modifier = Modifier.fillMaxWidth(),
                     )
                     OutlinedTextField(
                         value = returns, onValueChange = { returns = it; error = null },
-                        label = { Text("Тип результата") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        label = { Text(tr("Тип результата", "Return type")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     )
                     if (kind == MixinKind.MODIFY_ARG && params.isNotEmpty()) {
-                        Text("Какой аргумент менять", style = MaterialTheme.typography.labelLarge)
+                        Text(tr("Какой аргумент менять", "Argument to modify"), style = MaterialTheme.typography.labelLarge)
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             params.forEachIndexed { i, p ->
                                 FilterChip(selected = i == argIndex, onClick = { argIndex = i; error = null }, label = { Text(p.name) })
@@ -293,16 +296,16 @@ fun MixinDialog(
                         }
                     }
                 }
-                MixinCheck(isStatic, "Статический") { isStatic = it; error = null }
+                MixinCheck(isStatic, tr("Статический", "Static")) { isStatic = it; error = null }
 
                 if (plan != null) {
-                    Text("Будет создано", style = MaterialTheme.typography.labelLarge)
+                    Text(tr("Будет создано", "Will be created"), style = MaterialTheme.typography.labelLarge)
                     MixinCode(
                         buildString {
-                            append("код      ").append(plan.javaPath.removePrefix("src/main/java/")).append('\n')
-                            append("конфиг   ").append(plan.configPath.removePrefix("src/main/resources/"))
-                            append(if (plan.configExisted) " (+ ${plan.configEntry})" else " (новый)").append('\n')
-                            if (plan.metaPath != null) append("мета     ").append(plan.metaPath.removePrefix("src/main/resources/")).append(" (подключение конфига)\n")
+                            append(tr("код      ", "code     ")).append(plan.javaPath.removePrefix("src/main/java/")).append('\n')
+                            append(tr("конфиг   ", "config   ")).append(plan.configPath.removePrefix("src/main/resources/"))
+                            append(if (plan.configExisted) " (+ ${plan.configEntry})" else tr(" (новый)", " (new)")).append('\n')
+                            if (plan.metaPath != null) append(tr("мета     ", "meta     ")).append(plan.metaPath.removePrefix("src/main/resources/")).append(tr(" (подключение конфига)\n", " (registers config)\n"))
                         }.trimEnd(),
                     )
                     MixinCode(plan.javaSource.trimEnd())
@@ -316,13 +319,7 @@ fun MixinDialog(
                     Text(unsupported, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
 
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text("Отмена") }
-                    TextButton(
-                        enabled = problem == null,
-                        onClick = { error = onCreate(draft) },
-                    ) { Text("Создать") }
-                }
+                MfBottomAction(tr("Создать", "Create"), enabled = problem == null) { error = onCreate(draft) }
             }
         }
     }

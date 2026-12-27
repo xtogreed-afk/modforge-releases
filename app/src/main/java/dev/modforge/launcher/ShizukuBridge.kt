@@ -7,11 +7,8 @@ import rikka.shizuku.Shizuku
 import kotlin.coroutines.resume
 
 enum class ShizukuState {
-
     NotInstalled,
-
     NotRunning,
-
     NoPermission,
     Ready,
 }

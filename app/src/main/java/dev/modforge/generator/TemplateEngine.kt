@@ -1,6 +1,8 @@
 package dev.modforge.generator
 
-class MissingVariableException(val name: String) : IllegalStateException("Не задана переменная {{$name}}")
+import dev.modforge.tr
+
+class MissingVariableException(val name: String) : IllegalStateException(tr("Не задана переменная {{$name}}", "Variable {{$name}} is not set"))
 
 object TemplateEngine {
     private val PLACEHOLDER = Regex("""\{\{\s*([A-Za-z0-9_]+)\s*\}\}""")

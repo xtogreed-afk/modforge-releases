@@ -4,7 +4,6 @@ import androidx.navigation.NavController
 
 object Routes {
     const val BOOT = "boot"
-    const val LOGIN = "login"
     const val HOME = "home"
     const val WIZARD = "wizard"
     const val SETTINGS = "settings"

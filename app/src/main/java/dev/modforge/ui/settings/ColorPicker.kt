@@ -1,5 +1,6 @@
 package dev.modforge.ui.settings
 
+import dev.modforge.tr
 import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,8 +42,8 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 
 private val PRESETS = listOf(
-    "Зелёный" to 0xFF2E7D32, "Бирюзовый" to 0xFF00897B, "Синий" to 0xFF1E5AD9, "Фиолетовый" to 0xFF7B3FE4,
-    "Розовый" to 0xFFD81B60, "Красный" to 0xFFD32F2F, "Оранжевый" to 0xFFEF6C00, "Жёлтый" to 0xFFF9A825,
+    tr("Зелёный", "Green") to 0xFF2E7D32, tr("Бирюзовый", "Teal") to 0xFF00897B, tr("Синий", "Blue") to 0xFF1E5AD9, tr("Фиолетовый", "Purple") to 0xFF7B3FE4,
+    tr("Розовый", "Pink") to 0xFFD81B60, tr("Красный", "Red") to 0xFFD32F2F, tr("Оранжевый", "Orange") to 0xFFEF6C00, tr("Жёлтый", "Yellow") to 0xFFF9A825,
 )
 
 private fun hsv(argb: Int) = FloatArray(3).also { AndroidColor.colorToHSV(argb, it) }
@@ -50,7 +51,6 @@ private fun hex(argb: Int) = "#%06X".format(argb and 0xFFFFFF)
 
 @Composable
 fun ColorPicker(color: Int, onChange: (Int) -> Unit) {
-
     var hue by remember { mutableFloatStateOf(hsv(color)[0]) }
     var saturation by remember { mutableFloatStateOf(hsv(color)[1]) }
     var code by remember { mutableStateOf(hex(color)) }
@@ -87,11 +87,11 @@ fun ColorPicker(color: Int, onChange: (Int) -> Unit) {
             }
         }
 
-        Text("Оттенок")
+        Text(tr("Оттенок", "Hue"))
         Strip(List(13) { Color(AndroidColor.HSVToColor(floatArrayOf(it * 30f, 0.8f, 0.9f))) })
         Slider(value = hue, onValueChange = { slide(it, saturation) }, valueRange = 0f..360f)
 
-        Text("Насыщенность")
+        Text(tr("Насыщенность", "Saturation"))
         Strip(listOf(0f, 1f).map { Color(AndroidColor.HSVToColor(floatArrayOf(hue, it, 0.85f))) })
         Slider(value = saturation, onValueChange = { slide(hue, it) })
 
@@ -107,7 +107,7 @@ fun ColorPicker(color: Int, onChange: (Int) -> Unit) {
                     onChange(argb)
                 }
             },
-            label = { Text("Код цвета") }, singleLine = true,
+            label = { Text(tr("Код цвета", "Color code")) }, singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false),
             textStyle = MaterialTheme.typography.bodyLarge,
         )

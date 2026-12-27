@@ -34,41 +34,6 @@
       "leftover": ["modid", "Example Mod", "ExampleMod", "com.example"]
     },
 
-    "quilt": {
-      "sources": [
-        "https://codeload.github.com/QuiltMC/quilt-template-mod/zip/refs/heads/{{mc_version}}"
-      ],
-      "required": ["gradle.properties", "build.gradle", "src/main/resources/quilt.mod.json"],
-      "drop": ["LICENSE-TEMPLATE.md", "README.md"],
-      "pathRules": [
-        { "find": "com/example/example_mod", "replace": "{{package_path}}" },
-        { "find": "com/example", "replace": "{{package_path}}" },
-        { "find": "ExampleMod", "replace": "{{class_name}}" },
-        { "find": "example_mod", "replace": "{{mod_id}}" }
-      ],
-      "textRules": [
-        { "find": "com.example.example_mod", "replace": "{{package}}" },
-        { "find": "com.example", "replace": "{{package}}" },
-        { "find": "ExampleMod", "replace": "{{class_name}}" },
-        { "find": "\\bexample_mod\\b", "replace": "{{mod_id}}", "regex": true },
-        { "find": "\"Example Mod\"", "replace": "\"{{mod_name}}\"" }
-      ],
-      "props": { "version": "{{mod_version}}" },
-      "json": [
-        {
-          "file": "src/main/resources/quilt.mod.json",
-          "set": {
-            "quilt_loader.metadata.name": "{{mod_name}}",
-            "quilt_loader.metadata.description": "{{description}}",
-            "quilt_loader.metadata.contributors": { "{{author}}": "Owner" },
-            "quilt_loader.metadata.license": "{{license}}"
-          },
-          "remove": ["quilt_loader.metadata.contact"]
-        }
-      ],
-      "leftover": ["example_mod", "Example Mod", "ExampleMod", "com.example"]
-    },
-
     "neoforge": {
       "sources": [
         "https://codeload.github.com/NeoForgeMDKs/MDK-{{mc_version}}-ModDevGradle/zip/refs/heads/main",

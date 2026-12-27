@@ -25,7 +25,6 @@ object CommandSearch {
             last = i
             from = i + 1
         }
-
         return (score * 4 - t.length.coerceAtMost(99)).coerceAtMost(700)
     }
 
