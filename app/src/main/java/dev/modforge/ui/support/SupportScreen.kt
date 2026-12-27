@@ -56,7 +56,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,14 +67,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import dev.modforge.net.Http
+import dev.modforge.notify.PaymentWatch
 import dev.modforge.support.SupportChain
 import dev.modforge.support.SupportConfig
 import dev.modforge.support.SupportKey
 import dev.modforge.support.SupportPay
 import dev.modforge.support.SupportStore
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 private const val DAY_SEC = 86_400L
 
@@ -101,8 +98,10 @@ private fun copyText(ctx: Context, label: String, text: String) {
     }
 }
 
-private fun openLink(ctx: Context, url: String): Boolean = try {
-    ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+private val WALLET_APPS = listOf("com.ton_keeper", "org.mytonwallet.app")
+
+private fun openLink(ctx: Context, url: String, app: String? = null): Boolean = try {
+    ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage(app).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     true
 } catch (e: ActivityNotFoundException) {
     false
@@ -119,10 +118,6 @@ fun SupportScreen(onBack: () -> Unit, handleBack: Boolean = true) {
     var until by remember { mutableStateOf(store.activeUntilSec()) }
     var nowSec by remember { mutableLongStateOf(store.nowSec()) }
     var tariff by remember { mutableStateOf(SupportConfig.tariffs.first()) }
-    var waiting by remember { mutableStateOf(store.awaitingPayment) }
-    var checking by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf<String?>(null) }
-    var checkNow by remember { mutableIntStateOf(0) }
     var manual by remember { mutableStateOf(false) }
     var oldKey by remember { mutableStateOf(false) }
     var keyText by remember { mutableStateOf("") }
@@ -132,34 +127,28 @@ fun SupportScreen(onBack: () -> Unit, handleBack: Boolean = true) {
 
     BackHandler(enabled = handleBack, onBack = onBack)
 
-    LaunchedEffect(checkNow, code) {
-        var attempt = 0
-        while (waiting || (checkNow > 0 && attempt == 0)) {
-            checking = true
-            val result = withContext(Dispatchers.IO) { runCatching { store.syncPayments({ Http.get(it, timeoutMs = 15_000) }) } }
-            checking = false
-            nowSec = store.nowSec()
-            if (result.getOrDefault(false)) {
-                until = store.activeUntilSec()
-                showPay = false
-                waiting = false
-                status = null
-                dev.modforge.notify.SubscriptionReminder.schedule(ctx, justActivated = true)
-                until?.let { Toast.makeText(ctx, tr("Подписка активна до ${dateText(it)}", "Subscription active until ${dateText(it)}"), Toast.LENGTH_LONG).show() }
-                break
-            }
-            status = if (result.isFailure) tr("Не удалось проверить: нет связи с сетью TON. Повторю.", "Couldn't check: the TON network is unreachable. Will retry.")
-            else tr("Оплата пока не найдена. Обычно она появляется за пару минут.", "Payment not found yet. It usually shows up within a couple of minutes.")
-            attempt++
-            if (!waiting || attempt >= 40) break
-            kotlinx.coroutines.delay(15_000)
+    LaunchedEffect(PaymentWatch.version) {
+        nowSec = store.nowSec()
+        val fresh = store.activeUntilSec()
+        if (fresh != until) {
+            until = fresh
+            showPay = false
         }
     }
 
     fun startWaiting() {
         store.paymentStarted()
-        waiting = true
-        checkNow++
+        PaymentWatch.status = null
+        PaymentWatch.start(ctx)
+    }
+
+    fun pay(nano: Long, comment: String, wallets: List<String?>) {
+        val link = SupportPay.tonLink(SupportConfig.WALLET, nano, comment)
+        startWaiting()
+        if (wallets.none { openLink(ctx, link, it) }) {
+            manual = true
+            Toast.makeText(ctx, tr("Кошелёк не найден. Установите Tonkeeper или MyTonWallet", "No wallet found. Install Tonkeeper or MyTonWallet"), Toast.LENGTH_LONG).show()
+        }
     }
 
     fun tryActivate(text: String) {
@@ -214,12 +203,13 @@ fun SupportScreen(onBack: () -> Unit, handleBack: Boolean = true) {
                     Button(
                         shapes = ButtonDefaults.shapes(),
                         modifier = Modifier.fillMaxWidth(),
-                        onClick = {
-                            val ok = openLink(ctx, SupportPay.tonLink(SupportConfig.WALLET, tariff.nano, comment)) ||
-                                openLink(ctx, SupportPay.webLink(SupportConfig.WALLET, tariff.nano, comment))
-                            if (ok) startWaiting() else manual = true
-                        },
+                        onClick = { pay(tariff.nano, comment, WALLET_APPS) },
                     ) { Text(tr("Оплатить ${SupportPay.formatGram(tariff.nano)} GRAM", "Pay ${SupportPay.formatGram(tariff.nano)} GRAM")) }
+                    Text(
+                        tr("Откроется Tonkeeper или MyTonWallet, без Telegram.", "Opens Tonkeeper or MyTonWallet, no Telegram needed."),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    TextButton(onClick = { pay(tariff.nano, comment, listOf(null)) }) { Text(tr("Другой кошелёк", "Another wallet")) }
                     Text(
                         tr("Подписка включится сама, когда платёж появится в сети TON.", "The subscription turns on by itself once the payment appears on the TON network."),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -230,9 +220,9 @@ fun SupportScreen(onBack: () -> Unit, handleBack: Boolean = true) {
                         CopyLine(tr("Адрес", "Address"), SupportConfig.WALLET, ctx)
                         CopyLine(tr("Комментарий (обязательно)", "Comment (required)"), comment, ctx)
                     }
-                    if (checking) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    status?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                    OutlinedButton(shapes = ButtonDefaults.shapes(), enabled = !checking, onClick = { startWaiting() }) { Text(tr("Я оплатил, проверить", "I've paid, check")) }
+                    if (PaymentWatch.checking) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    PaymentWatch.status?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                    OutlinedButton(shapes = ButtonDefaults.shapes(), enabled = !PaymentWatch.checking, onClick = { startWaiting() }) { Text(tr("Я оплатил, проверить", "I've paid, check")) }
                 }
             }
 
@@ -255,7 +245,7 @@ fun SupportScreen(onBack: () -> Unit, handleBack: Boolean = true) {
                     code = store.code
                     until = store.activeUntilSec()
                     showPay = until == null
-                    checkNow++
+                    PaymentWatch.start(ctx)
                     Toast.makeText(ctx, tr("Код восстановлен, проверяю оплату", "Code restored, checking payments"), Toast.LENGTH_LONG).show()
                 }
                 ok

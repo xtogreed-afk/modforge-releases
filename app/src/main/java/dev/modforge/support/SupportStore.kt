@@ -91,6 +91,8 @@ class SupportStore(
 
     val awaitingPayment: Boolean get() = nowSec() - prefs.getLong("pay_started", 0L) < 3 * 86_400
 
+    val paymentJustStarted: Boolean get() = nowSec() - prefs.getLong("pay_started", 0L) < 1800
+
     fun paymentStarted() { prefs.edit().putLong("pay_started", nowSec()).apply() }
 
     fun syncPayments(get: (String) -> String, pause: () -> Unit = { Thread.sleep(1200) }): Boolean {

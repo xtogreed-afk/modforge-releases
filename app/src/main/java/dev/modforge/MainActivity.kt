@@ -98,12 +98,13 @@ class MainActivity : ComponentActivity() {
 
     private fun checkPayment() {
         val app = applicationContext
-        kotlin.concurrent.thread {
+        val store = SupportStore(app)
+        if (store.paymentJustStarted) dev.modforge.notify.PaymentWatch.start(app)
+        else if (store.awaitingPayment) kotlin.concurrent.thread {
             runCatching {
-                val store = SupportStore(app)
-                if (store.awaitingPayment && store.syncPayments({ dev.modforge.net.Http.get(it) })) {
+                if (store.syncPayments({ dev.modforge.net.Http.get(it) })) {
                     SubscriptionReminder.schedule(app, justActivated = true)
-                    runOnUiThread { activations++ }
+                    runOnUiThread { dev.modforge.notify.PaymentWatch.version++ }
                 }
             }
         }
@@ -170,6 +171,7 @@ class MainActivity : ComponentActivity() {
 
                 dev.modforge.ui.project.DeleteConfirmDialog()
                 UpdateDialog()
+                dev.modforge.notify.PaymentDialog()
 
                 val wanted = dev.modforge.build.OpenBuild.modId
                 LaunchedEffect(wanted, route) {

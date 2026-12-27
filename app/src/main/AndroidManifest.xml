@@ -97,6 +97,11 @@
             android:foregroundServiceType="dataSync" />
 
         <service
+            android:name=".notify.PaymentService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <service
             android:name=".notify.PushService"
             android:exported="false">
             <intent-filter>
