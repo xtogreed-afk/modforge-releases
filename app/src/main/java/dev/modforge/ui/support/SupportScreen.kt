@@ -98,10 +98,9 @@ private fun copyText(ctx: Context, label: String, text: String) {
     }
 }
 
-private val TELEGRAM_APPS = listOf("org.telegram.messenger", "org.telegram.messenger.web")
 private val WALLET_APPS = listOf("com.ton_keeper", "org.mytonwallet.app")
 
-private fun openLink(ctx: Context, url: String, app: String): Boolean = try {
+private fun openLink(ctx: Context, url: String, app: String? = null): Boolean = try {
     ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage(app).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     true
 } catch (e: ActivityNotFoundException) {
@@ -143,12 +142,12 @@ fun SupportScreen(onBack: () -> Unit, handleBack: Boolean = true) {
         PaymentWatch.start(ctx)
     }
 
-    fun pay(nano: Long, comment: String, apps: List<String>) {
+    fun pay(nano: Long, comment: String, wallets: List<String?>) {
         val link = SupportPay.tonLink(SupportConfig.WALLET, nano, comment)
         startWaiting()
-        if (apps.none { openLink(ctx, link, it) }) {
+        if (wallets.none { openLink(ctx, link, it) }) {
             manual = true
-            Toast.makeText(ctx, tr("Приложение не найдено. Оплатите вручную по данным ниже", "App not found. Pay manually using the details below"), Toast.LENGTH_LONG).show()
+            Toast.makeText(ctx, tr("Кошелёк не найден. Установите Tonkeeper или MyTonWallet", "No wallet found. Install Tonkeeper or MyTonWallet"), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -204,13 +203,13 @@ fun SupportScreen(onBack: () -> Unit, handleBack: Boolean = true) {
                     Button(
                         shapes = ButtonDefaults.shapes(),
                         modifier = Modifier.fillMaxWidth(),
-                        onClick = { pay(tariff.nano, comment, TELEGRAM_APPS) },
-                    ) { Text(tr("Оплатить ${SupportPay.formatGram(tariff.nano)} GRAM в Telegram", "Pay ${SupportPay.formatGram(tariff.nano)} GRAM in Telegram")) }
-                    OutlinedButton(
-                        shapes = ButtonDefaults.shapes(),
-                        modifier = Modifier.fillMaxWidth(),
                         onClick = { pay(tariff.nano, comment, WALLET_APPS) },
-                    ) { Text("Tonkeeper / MyTonWallet") }
+                    ) { Text(tr("Оплатить ${SupportPay.formatGram(tariff.nano)} GRAM", "Pay ${SupportPay.formatGram(tariff.nano)} GRAM")) }
+                    Text(
+                        tr("Откроется Tonkeeper или MyTonWallet, без Telegram.", "Opens Tonkeeper or MyTonWallet, no Telegram needed."),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    TextButton(onClick = { pay(tariff.nano, comment, listOf(null)) }) { Text(tr("Другой кошелёк", "Another wallet")) }
                     Text(
                         tr("Подписка включится сама, когда платёж появится в сети TON.", "The subscription turns on by itself once the payment appears on the TON network."),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -255,6 +254,26 @@ fun SupportScreen(onBack: () -> Unit, handleBack: Boolean = true) {
             FaqBlock()
         }
     }
+}
+
+@Composable
+private fun PayDetails(ctx: Context, nano: Long, code: String, note: String) {
+    CopyLine(tr("Сумма, GRAM", "Amount, GRAM"), SupportPay.formatGram(nano), ctx)
+    CopyLine(tr("Адрес", "Address"), SupportConfig.WALLET, ctx)
+    CopyLine(tr("Комментарий (обязательно)", "Comment (required)"), code, ctx)
+    Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Button(
+        shapes = ButtonDefaults.shapes(),
+        onClick = {
+            val ok = openLink(ctx, SupportPay.tonLink(SupportConfig.WALLET, nano, code)) ||
+                openLink(ctx, SupportPay.webLink(SupportConfig.WALLET, nano, code))
+            if (!ok) Toast.makeText(ctx, tr("Не нашёл кошелёк. Отправьте вручную по данным выше", "No wallet found. Send manually using the details above"), Toast.LENGTH_LONG).show()
+        },
+    ) { Text(tr("Открыть в кошельке", "Open in wallet")) }
+    Text(
+        tr("Бот проверяет оплату раз в минуту и пришлёт ключ в Telegram.", "The bot checks payments once a minute and sends the key in Telegram."),
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable

@@ -23,4 +23,6 @@ object SupportPay {
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 
     fun tonLink(address: String, nano: Long, comment: String) = "ton://transfer/$address?amount=$nano&text=${enc(comment)}"
+
+    fun webLink(address: String, nano: Long, comment: String) = "https://app.tonkeeper.com/transfer/$address?amount=$nano&text=${enc(comment)}"
 }
